@@ -7,16 +7,18 @@
  * `--json` output, and zero-mutation safety.
  *
  * Doors:
- *   node .tools/scripts/session.mjs start     STEP 0 — tree, git log, logbook cards, claims, lint warnings
- *   node .tools/scripts/session.mjs cp        CP-3 — one checkpoint block, three pointer lines
- *   node .tools/scripts/session.mjs end       Pre-compact handoff checklist, audit, and skeletons
- *   node .tools/scripts/session.mjs lint      Check line budgets, card cap, and read-only zone violations
- *   node .tools/scripts/session.mjs --help
+ *   node scripts/session.mjs start     STEP 0 — tree, git log, logbook cards, claims, lint warnings
+ *   node scripts/session.mjs cp        CP-3 — one checkpoint block, three pointer lines
+ *   node scripts/session.mjs end       Pre-compact handoff checklist, audit, and skeletons
+ *   node scripts/session.mjs lint      Check line budgets, card cap, and read-only zone violations
+ *   node scripts/session.mjs review    Static review of changed files (diff, bloat, hygiene, gates)
+ *   node scripts/session.mjs --help
  */
 import { execSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { evaluate as evaluateReview, render as renderReview } from "./lib/review.mjs";
 
 const ROOT = process.cwd();
 const MANIFEST_FILES = [".guidance/manifest.json", "warna.manifest.json"];
@@ -61,7 +63,7 @@ const DEFAULT_MANIFEST = {
   ],
   rituals: {
     gitLogCount: 8,
-    verifyCommand: "node .tools/scripts/session.mjs lint",
+    verifyCommand: "node scripts/session.mjs lint",
   },
 };
 
@@ -72,6 +74,9 @@ const valueOf = (name) => {
   const index = argv.indexOf(name);
   return index === -1 ? undefined : argv[index + 1];
 };
+/** Every value of a repeated flag, e.g. `--signoff a --signoff b`. */
+const valuesOf = (name) =>
+  argv.reduce((acc, arg, index) => (arg === name && argv[index + 1] ? [...acc, argv[index + 1]] : acc), []);
 
 function loadManifest() {
   const manifestFile = MANIFEST_FILES.map((file) => join(ROOT, file)).find((full) => existsSync(full));
@@ -117,10 +122,12 @@ const DIMENSION_NAMES = manifest.dimensions.map((d) => d.name);
 const USAGE = `
 WARNA session ritual runner (manifest-driven, read-only).
 
-  node .tools/scripts/session.mjs start     STEP 0: tree, git log, logbook cards, live claims, lint check
-  node .tools/scripts/session.mjs cp        CP-3: one checkpoint block, three pointer lines
-  node .tools/scripts/session.mjs end       Pre-compact handoff checklist, audit, and skeletons
-  node .tools/scripts/session.mjs lint      Validate line budgets, card cap, and read-only zones
+  node scripts/session.mjs start     STEP 0: tree, git log, logbook cards, live claims, lint check
+  node scripts/session.mjs cp        CP-3: one checkpoint block, three pointer lines
+  node scripts/session.mjs end       Pre-compact handoff checklist, audit, and skeletons
+  node scripts/session.mjs lint      Validate line budgets, card cap, and read-only zones
+  node scripts/session.mjs review    Static review of changed files: diff/bloat, hygiene, secrets,
+                                     boundaries, and (opt-in) project gates
 
 Fields are prompted only when stdin AND stdout are TTYs; pass them as flags otherwise.
 Each prompt gives up after \`--prompt-timeout\` ms (default 45000) and uses the default,
@@ -136,12 +143,19 @@ Agents: always call \`cp\` / \`end\` with \`--no-prompt\` (the npm scripts alrea
   --ignore-dirty     do not treat uncommitted work as a blocker
   --committed        the batch is committed even though the tree is dirty
   --json             emit pure JSON output (implies --no-prompt)
+Review flags (read-only unless --run-gates is passed):
+  --base <ref>       diff base (default: review.base / auto upstream merge-base)
+  --scope <mode>     auto | git | claims
+  --run-gates <ids>  run project gates from the manifest (comma list or "all")
+  --fail-on <level>  error (default) | warn
+  --out <file>       write the review JSON to a file (the only write)
+
   --no-colour        disable ANSI colours
 
 Examples:
-  node .tools/scripts/session.mjs end --no-prompt
-  node .tools/scripts/session.mjs end --no-prompt --gate "typecheck+build OK" --proved "npm run build → OK" --unproved "pages publish" --next "seed live sheet"
-  node.exe .tools/scripts/session.mjs end --no-prompt > .temp/handoff.txt
+  node scripts/session.mjs end --no-prompt
+  node scripts/session.mjs end --no-prompt --gate "typecheck+build OK" --proved "npm run build → OK" --unproved "pages publish" --next "seed live sheet"
+  node.exe scripts/session.mjs end --no-prompt > .temp/handoff.txt
 `;
 
 if (flag("--help") || command === "help") {
@@ -375,7 +389,7 @@ function start(f) {
   const verifyCmd =
     manifest.rituals?.verifyCommand ||
     (Array.isArray(manifest.rituals?.verifyPipeline) ? manifest.rituals.verifyPipeline.join(" && ") : null) ||
-    "node .tools/scripts/session.mjs lint";
+    "node scripts/session.mjs lint";
   const gate =
     f.staged + f.untracked > 0
       ? `code/files may have changed — run \`${verifyCmd}\` before the next commit`
@@ -397,6 +411,18 @@ function start(f) {
   for (const row of f.claims) say(`  ${row}`);
 
   say(bold("\nGATE    "), gate);
+
+  const setup = manifest.setup ?? null;
+  if (setup && setup.status !== "integrated") {
+    say(
+      bold("\nSETUP   "),
+      `${setup.status} — WARNA is not fully integrated into this codebase${setup.project ? ` (${setup.project})` : ""}`,
+    );
+    say("  Tell the user: session.mjs, catalogue.mjs and the manifest may not match the real folders yet.");
+    say(dim(`  Align them, then set "setup": { "status": "integrated" } in ${manifest.governance?.manifestFile ?? ".guidance/manifest.json"}.`));
+  } else {
+    say(bold("\nSETUP   "), "integrated");
+  }
 
   if (f.issues.length > 0) {
     say(bold("\nBUDGETS "), `${f.issues.length} warning(s)`);
@@ -432,6 +458,7 @@ function start(f) {
       },
       claims: f.claims,
       gate,
+      setup,
       issues: f.issues,
       report: f.cards,
       doNotRead: ["detail docs", PLAN, "other dimensions", ...READ_ONLY_ZONES.map((z) => `${z}/`)],
@@ -518,6 +545,42 @@ async function end(f, ctx) {
   step(8, "Report", "four bullets (Changed, Proved, Unproved, Next) in chat language");
   step(9, "Claim row", f.claims.length ? `LIVE in ${BOARD} — release it` : "already empty");
 
+  const review = reviewPayload(f);
+  const skipReview = flag("--skip-review");
+  const signoffs = valuesOf("--signoff");
+  const verdict = valueOf("--verdict");
+  const reviewState = !review
+    ? "disabled in manifest"
+    : skipReview
+      ? "SKIPPED — recorded as not proved"
+      : `${review.payload.summary.errors} error(s), ${review.payload.summary.warnings} warning(s) — ${review.payload.ok ? "ok" : "BLOCKED"}`;
+  step(10, "Review", reviewState);
+  step(
+    11,
+    "Setup",
+    manifest.setup?.status === "integrated"
+      ? "integrated"
+      : `${manifest.setup?.status ?? "unset"} — tell the user WARNA is not fully aligned to this codebase`,
+  );
+  if (review && !skipReview) {
+    for (const finding of review.payload.findings.filter((item) => item.severity === "error").slice(0, 5)) {
+      say(`      ✖ ${finding.file}:${finding.line} ${finding.id} — ${finding.message}`);
+    }
+    if (review.payload.signoff.length) {
+      say(
+        `      sign-off: ${review.payload.signoff.map((item) => item.path).join(", ")}` +
+          (signoffs.length ? ` (acknowledged: ${signoffs.join(", ")})` : " (NOT acknowledged)"),
+      );
+    }
+  }
+
+  const reviewRequired = Boolean(review && manifest.review?.requiredBeforeEnd !== false && !skipReview);
+  const reviewBlocked =
+    reviewRequired &&
+    (review.payload.summary.errors > 0 ||
+      review.payload.gates.some((gate) => gate.status === "failed" || gate.status === "timeout") ||
+      (review.payload.signoff.length > 0 && signoffs.length === 0));
+
   if (f.issues.length > 0) {
     say(`\n${bold("── budget & zone warnings ──")}`);
     for (const issue of f.issues) say(`  ! ${issue}`);
@@ -532,6 +595,7 @@ async function end(f, ctx) {
   say(`\nCHANGED → ${f.changed.length ? f.changed.slice(0, 6).join(", ") : "nothing pending"}`);
   say(`PROVED  → ${proved || "<command> → <number>"}`);
   say(`NOT PROVED → ${unproved}`);
+  say(`REVIEW  → ${reviewState}`);
   say(`NEXT    → ${next || "<one action>"}`);
   say(`\nSilakan compact / buka chat baru.`);
 
@@ -561,6 +625,7 @@ async function end(f, ctx) {
         gate: gate || null,
         commit: dirty && !flag("--committed") ? "uncommitted" : "committed",
         taskDoc: doc || null,
+        setup: manifest.setup?.status ?? "unset",
         memory: task || null,
         logbook: {
           file: STATUS,
@@ -568,8 +633,20 @@ async function end(f, ctx) {
           maxLines: LIMITS.statusMaxLines,
         },
         claimRow: f.claims.length ? "release" : "empty",
+        review: review
+          ? {
+              ok: review.payload.ok,
+              skipped: skipReview,
+              errors: review.payload.summary.errors,
+              warnings: review.payload.summary.warnings,
+              signoff: review.payload.signoff.map((item) => item.path),
+              acknowledged: signoffs,
+              verdict: verdict ?? null,
+            }
+          : "disabled",
       },
       issues: f.issues,
+      review: review ? review.payload : null,
       report: {
         changed: f.changed.slice(0, 6),
         proved: proved || null,
@@ -578,9 +655,52 @@ async function end(f, ctx) {
       },
       memorySkeleton: { task: doc || null, state: f.head, next: next || null },
       commitShape: "<type>(<scope>): <imperative summary, <= 72 chars>",
-      blocked: dirty && !flag("--committed"),
+      blocked: (dirty && !flag("--committed")) || reviewBlocked,
     });
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// review — the static review door
+// ─────────────────────────────────────────────────────────────────────────────
+/** Runs the universal review engine with the current flags. Returns `null` when disabled. */
+function reviewPayload(f) {
+  if (manifest.review?.enabled === false) return null;
+  return evaluateReview({
+    root: ROOT,
+    manifest,
+    sh,
+    read: text,
+    flags: {
+      base: valueOf("--base"),
+      scope: valueOf("--scope"),
+      runGates: valueOf("--run-gates"),
+      failOn: valueOf("--fail-on"),
+      stamp: f.stamp,
+      head: f.head,
+    },
+  });
+}
+
+function runReview(f) {
+  const result = reviewPayload(f);
+  if (!result) {
+    if (asJson) emit({ door: "review", format: 1, enabled: false, ok: true });
+    else console.log("WARNA review is disabled in the manifest (review.enabled = false).");
+    process.exitCode = 0;
+    return;
+  }
+
+  const out = valueOf("--out");
+  if (out) {
+    const target = join(ROOT, out);
+    writeFileSync(target, `${JSON.stringify(result.payload, null, 2)}\n`);
+    if (!asJson) console.error(`[review] wrote ${out}`);
+  }
+
+  if (asJson) emit(result.payload);
+  else console.log(renderReview(result.payload));
+  process.exitCode = result.exit;
 }
 
 function runLint(f) {
@@ -617,8 +737,9 @@ try {
   else if (command === "cp" || command === "checkpoint") await checkpoint(f, ctx);
   else if (command === "end" || command === "pre-compact") await end(f, ctx);
   else if (command === "lint") runLint(f);
+  else if (command === "review") runReview(f);
   else {
-    console.error(`Unknown door "${command}". Try: start · cp · end · lint · --help`);
+    console.error(`Unknown door "${command}". Try: start · cp · end · lint · review · --help`);
     process.exitCode = 1;
   }
 } finally {

@@ -1,11 +1,25 @@
-import { basename, dirname, join } from "node:path";
+import { execSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { AioFileOperation } from "./FileOperation.class.js";
 
-/** Template root, resolved next to the compiled class (`dest/lib/templates/WARNA`). */
-const TEMPLATES_DIR = AioFileOperation.fromMeta(import.meta.url, "..", "lib", "templates", "WARNA");
-const MANIFEST_FILE = join(TEMPLATES_DIR, "warna.manifest.json");
+/** Packaged fallback: copied next to the compiled class (`dest/lib/templates/WARNA`). */
+const PACKAGED_DIR = AioFileOperation.fromMeta(import.meta.url, "..", "lib", "templates", "WARNA");
+/** Canonical template repository, used only when no local copy exists. */
+const REPO_URL = "https://github.com/sieteminerva/AIO-WARNA.git";
+/** Remote fallback cache (a shallow clone, reused across runs). */
+const REMOTE_CACHE = join(tmpdir(), "aio-warna-template");
 /** Backups live inside the guidance folder, so every overwrite stays reversible. */
 const BACKUP_DIR = ".guidance/.backup";
+
+/**
+ * Only these template-relative paths are distributed. A repo checkout also carries tooling
+ * (`README.md`, `package.json`, `bin/`, `dev/`); the allowlist keeps it out of consumers.
+ */
+const ALLOW = [/^AGENTS\.md$/, /^warna\.md$/, /^warna\.manifest\.json$/, /^\.guidance\//, /^scripts\//];
+
+/** A directory is a template root when it carries the seed manifest. */
+const isTemplate = (dir: string) => AioFileOperation.exists(join(dir, "warna.manifest.json"));
 
 /**
  * Template top-level folder → manifest `governance` key holding its destination.
@@ -68,25 +82,27 @@ interface Manifest {
  */
 export class AioWarna {
 
-  static readonly templateDir = TEMPLATES_DIR;
+  static readonly templateDir = PACKAGED_DIR;
 
   static init({ cwd = process.cwd(), name, force = false, syncRulesOnly = false }: WarnaOptions = {}): void {
-    if (!AioFileOperation.exists(TEMPLATES_DIR)) {
-      throw new Error(`[WARNA] Templates directory not found at: ${TEMPLATES_DIR}`);
+    const template = this._template();
+    if (!AioFileOperation.exists(template.dir)) {
+      throw new Error(`[WARNA] Templates directory not found at: ${template.dir}`);
     }
 
     // Files are generated straight into `cwd`; no zone folders are pre-created
     AioFileOperation.ensureDirectory(cwd);
     const stamp = this._stamp();
 
-    const manifest = this._manifest(cwd, name);
+    const manifest = this._manifest(cwd, name, template.dir);
     const gov = manifest.governance;
+    console.log(`[WARNA] Template: ${template.dir} (${template.source})`);
     const tokens = this._tokens(manifest);
     const override = manifest.overrideConditions ?? {};
     const existingWins = override.existingWins !== false;
     const stateful = this._stateful(gov);
 
-    for (const relPath of this._collect()) {
+    for (const relPath of this._collect(template.dir)) {
       const outRel = this._route(relPath, gov);
       const isStateful = stateful.has(outRel);
 
@@ -111,7 +127,7 @@ export class AioWarna {
         }
       }
 
-      const raw = AioFileOperation.read(join(TEMPLATES_DIR, relPath));
+      const raw = AioFileOperation.read(join(template.dir, relPath));
       const rendered = this._inject(raw, tokens);
       const dest = join(cwd, outRel);
 
@@ -157,11 +173,69 @@ export class AioWarna {
     );
   }
 
-  /** Lists template files relative to the template root (manifest excluded). */
-  private static _collect(): string[] {
+  /** Lists distributable template files, relative to the template root (manifest excluded). */
+  private static _collect(dir: string): string[] {
     return AioFileOperation
-      .listRecursive(TEMPLATES_DIR, file => basename(file) !== "warna.manifest.json")
-      .map(file => AioFileOperation.relative(TEMPLATES_DIR, file));
+      .listRecursive(dir, (file) => basename(file) !== "warna.manifest.json")
+      .map((file) => AioFileOperation.relative(dir, file))
+      .filter((rel) => ALLOW.some((pattern) => pattern.test(rel.replace(/\\/g, "/"))));
+  }
+
+  /**
+   * Resolves the template root once per process.
+   *
+   * Order: `WARNA_TEMPLATE_DIR` → a local AIO-WARNA checkout near the caller → the packaged
+   * copy under `lib/templates/WARNA` → a shallow clone of the canonical repository. Offline
+   * work stays possible as long as any local source exists.
+   */
+  private static _template(): { dir: string; source: string } {
+    if (this._resolved) return this._resolved;
+
+    const local = [
+      join(process.cwd(), "AIO-WARNA"),
+      join(process.cwd(), "..", "AIO-WARNA"),
+      join(process.cwd(), "..", "..", "AIO-WARNA"),
+    ];
+    const candidates: Array<[string | undefined, string]> = [
+      [process.env.WARNA_TEMPLATE_DIR, "WARNA_TEMPLATE_DIR"],
+      ...local.map((dir) => [dir, "local clone"] as [string, string]),
+      [PACKAGED_DIR, "packaged"],
+    ];
+
+    for (const [dir, source] of candidates) {
+      if (dir && isTemplate(dir)) {
+        this._resolved = { dir: resolve(dir), source };
+        return this._resolved;
+      }
+    }
+
+    if (!isTemplate(REMOTE_CACHE)) {
+      console.log(`[WARNA] No local template found — cloning ${REPO_URL} (depth 1)`);
+      execSync(`git clone --depth 1 ${REPO_URL} "${REMOTE_CACHE}"`, { stdio: "inherit" });
+    }
+    if (isTemplate(REMOTE_CACHE)) {
+      this._resolved = { dir: REMOTE_CACHE, source: "remote clone" };
+      return this._resolved;
+    }
+
+    throw new Error(
+      `[WARNA] No template found. Set WARNA_TEMPLATE_DIR, keep an AIO-WARNA checkout nearby, ` +
+      `or ensure git can reach ${REPO_URL}.`,
+    );
+  }
+
+  private static _resolved: { dir: string; source: string } | null = null;
+
+  /** The consumer's `package.json` name, when present and non-empty. */
+  private static _packageName(cwd: string): string | null {
+    const file = join(cwd, "package.json");
+    if (!AioFileOperation.exists(file)) return null;
+    try {
+      const pkg = AioFileOperation.readJson<{ name?: string }>(file);
+      return typeof pkg.name === "string" && pkg.name.trim() ? pkg.name.trim() : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Timestamp folder name, e.g. `2026-11-28T10-12-33-123Z`. */
@@ -175,31 +249,52 @@ export class AioWarna {
   }
 
   /** Loads the target manifest if present, otherwise seeds it from the default one. */
-  private static _manifest(cwd: string, name?: string): Manifest {
-    const defaults = AioFileOperation.readJson<Manifest>(MANIFEST_FILE);
+  private static _manifest(cwd: string, name: string | undefined, dir: string): Manifest {
+    const defaults = AioFileOperation.readJson<Manifest>(join(dir, "warna.manifest.json"));
     const manifestRel = defaults.governance.manifestFile ?? ".guidance/manifest.json";
     const target = join(cwd, manifestRel);
     const legacy = join(cwd, "warna.manifest.json");
+    const pkgName = this._packageName(cwd);
 
     if (!AioFileOperation.exists(target)) {
       // No manifest yet: adopt a legacy root manifest when present, else seed a fresh one
       if (AioFileOperation.exists(legacy)) {
         const migrated = AioFileOperation.readJson<Manifest>(legacy);
+        const merged = this._merge(defaults, migrated);
+        merged.name = name ?? migrated.name ?? pkgName ?? basename(cwd);
+        merged.setup = migrated.setup ?? this._pending(merged.name, pkgName ? "package.json" : "folder");
         AioFileOperation.ensureDirectory(dirname(target));
-        AioFileOperation.write(target, JSON.stringify(migrated, null, 2) + "\n");
+        AioFileOperation.write(target, JSON.stringify(merged, null, 2) + "\n");
         console.log(`[WARNA] Migrated warna.manifest.json → ${manifestRel} (original left untouched)`);
-        return this._merge(defaults, migrated);
+        return merged;
       }
 
-      const created = { ...defaults, name: name ?? basename(cwd) };
+      const project = name ?? pkgName ?? basename(cwd);
+      const created: Manifest = {
+        ...defaults,
+        name: project,
+        setup: this._pending(project, name ? "flag" : pkgName ? "package.json" : "folder"),
+      };
       AioFileOperation.ensureDirectory(dirname(target));
       AioFileOperation.write(target, JSON.stringify(created, null, 2) + "\n");
-      console.log(`[WARNA] Created ${manifestRel}`);
+      console.log(`[WARNA] Created ${manifestRel} (project: ${project})`);
       return created;
     }
 
     const user = AioFileOperation.readJson<Partial<Manifest>>(target);
-    return this._merge(defaults, user);
+    const merged = this._merge(defaults, user);
+    merged.name = name ?? user.name ?? pkgName ?? basename(cwd);
+    if (!merged.setup) {
+      merged.setup = this._pending(merged.name, "upgrade");
+      AioFileOperation.write(target, JSON.stringify(merged, null, 2) + "\n");
+      console.log(`[WARNA] setup.status = "pending" added to ${manifestRel}`);
+    }
+    return merged;
+  }
+
+  /** A fresh setup marker: the workspace is scaffolded but not aligned to the codebase yet. */
+  private static _pending(project: string, source: string): Record<string, string> {
+    return { status: "pending", project, source, since: new Date().toISOString().slice(0, 10) };
   }
 
   /** Deep-merges a user manifest over the defaults (governance/limits/mappings). */
@@ -225,6 +320,8 @@ export class AioWarna {
       },
       stitching: { ...defaults.stitching, ...(user.stitching ?? {}) },
       rituals: { ...defaults.rituals, ...(user.rituals ?? {}) },
+      gates: { ...(defaults.gates ?? {}), ...(user.gates ?? {}) },
+      review: { ...(defaults.review ?? {}), ...(user.review ?? {}) },
     };
   }
 
