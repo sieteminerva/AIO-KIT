@@ -4,11 +4,40 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 import { Option, program as aio } from 'commander';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { blueBright, greenBright } from 'yoctocolors';
 import type { AioTextProcessorMethods } from './class/TextProcessor.class.js';
 
 // Command modules are imported lazily inside each action, so `aio --version`
 // and `aio --help` never pay for the heavy dependency graph.
+
+/**
+ * Early warning for an incomplete build.
+ *
+ * `dest/` is generated: `tsc` writes the JS, but `compileAssets.mjs` is what copies
+ * `lib/templates` and `lib/data`. Run `tsc` alone and the CLI starts happily while
+ * every command that needs a template or an asset fails later, deep inside a prompt.
+ * One check at the root command turns that into a single actionable line.
+ */
+const DEST_ROOT = dirname(fileURLToPath(import.meta.url));
+const REQUIRED_ASSETS: Array<{ path: string; hint: string }> = [
+  {
+    path: join(DEST_ROOT, 'lib', 'templates', 'WARNA', 'warna.manifest.json'),
+    hint: 'WARNA template (aio new / aio warna)',
+  },
+  { path: join(DEST_ROOT, 'lib', 'data'), hint: 'OCR + model data (aio text, aio image)' },
+];
+
+const missingAssets = REQUIRED_ASSETS.filter((asset) => !existsSync(asset.path));
+if (missingAssets.length > 0) {
+  console.warn('\n[WARN] Incomplete build — missing generated assets in dest/:');
+  for (const asset of missingAssets) {
+    console.warn(`  - ${asset.hint}: ${asset.path.replace(DEST_ROOT, 'dest')}`);
+  }
+  console.warn('  Fix: npm run build   (or: npx tsc && node compileAssets.mjs)\n');
+}
 
 /**
  * Defines the 'aio' command for the CLI.
