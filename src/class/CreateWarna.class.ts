@@ -1,31 +1,33 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, dirname, join } from "node:path";
+import { AioFileOperation } from "./FileOperation.class.js";
 
 /** Template root, resolved next to the compiled class (`dest/lib/templates/WARNA`). */
-const TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "lib", "templates", "WARNA");
+const TEMPLATES_DIR = AioFileOperation.fromMeta(import.meta.url, "..", "lib", "templates", "WARNA");
 const MANIFEST_FILE = join(TEMPLATES_DIR, "warna.manifest.json");
-
-// Stateful project files that must never be overwritten without `force`
-const STATEFUL = new Set([
-  ".guidance/project/REGISTRY.md",
-  ".guidance/project/STATUS.md",
-  ".guidance/project/README.md",
-  ".guidance/project/PLAN.md",
-]);
+/** Backups live inside the guidance folder, so every overwrite stays reversible. */
+const BACKUP_DIR = ".guidance/.backup";
 
 /**
- * Template-relative path → consumer-relative path.
- * Unlisted files keep their relative path; the manifest is seeded, never copied raw.
+ * Template top-level folder → manifest `governance` key holding its destination.
+ * A folder unlisted here keeps its template-relative path.
  */
-const LAYOUT: Record<string, string> = {
-  "warna.manifest.json": ".guidance/manifest.json",
-  "warna.md": ".guidance/warna.md",
+const DIR_ROUTES: Record<string, string> = {
+  scripts: "scriptsDir",
+  docs: "docsDir",
+  ".guidance": "guidanceDir",
+};
+
+/** Template file → manifest `governance` key holding its exact destination. */
+const FILE_ROUTES: Record<string, string> = {
+  "warna.md": "warnaDoc",
+  "warna.manifest.json": "manifestFile",
 };
 
 export interface WarnaOptions {
   /** Target workspace root. Defaults to `process.cwd()`. */
   cwd?: string;
+  /** Project name written into the manifest. Defaults to `basename(cwd)`. */
+  name?: string;
   /** Overwrite existing files, including stateful ones. */
   force?: boolean;
   /** Only sync guidance rules; skip stateful project files. */
@@ -52,8 +54,9 @@ interface Manifest {
  * Generates a WARNA workspace from the external templates in
  * `src/lib/templates/WARNA`, driven by `warna.manifest.json`.
  * Placeholders such as `{{PROJECT_NAME}}` are injected, and existing files win
- * unless `force` is passed. The manifest and `warna.md` are routed into
- * `.guidance/` (see `LAYOUT`) so the consumer layout matches `warna.md`.
+ * unless `force` is passed. Template folders are routed through the manifest
+ * (`scripts/` → `scriptsDir`, `.guidance/` → `guidanceDir`, ...) so the consumer
+ * layout always matches what the manifest declares.
  *
  * @example
  * ```typescript
@@ -67,35 +70,25 @@ export class AioWarna {
 
   static readonly templateDir = TEMPLATES_DIR;
 
-  static init({ cwd = process.cwd(), force = false, syncRulesOnly = false }: WarnaOptions = {}): void {
-    if (!existsSync(TEMPLATES_DIR)) {
+  static init({ cwd = process.cwd(), name, force = false, syncRulesOnly = false }: WarnaOptions = {}): void {
+    if (!AioFileOperation.exists(TEMPLATES_DIR)) {
       throw new Error(`[WARNA] Templates directory not found at: ${TEMPLATES_DIR}`);
     }
 
-    // The manifest is seeded into the target root, so it must exist first
-    mkdirSync(cwd, { recursive: true });
+    // Files are generated straight into `cwd`; no zone folders are pre-created
+    AioFileOperation.ensureDirectory(cwd);
+    const stamp = this._stamp();
 
-    const manifest = this._manifest(cwd);
+    const manifest = this._manifest(cwd, name);
+    const gov = manifest.governance;
     const tokens = this._tokens(manifest);
     const override = manifest.overrideConditions ?? {};
     const existingWins = override.existingWins !== false;
-
-    // Ensure governance & zone folders exist
-    for (const dir of [
-      manifest.governance.guidanceDir,
-      manifest.governance.mandatoryDir,
-      manifest.governance.projectDir,
-      manifest.governance.docsDir,
-      manifest.governance.scriptsDir,
-      ...(manifest.governance.readOnlyZones ?? []),
-      ...(manifest.governance.ephemeralZones ?? []),
-    ]) {
-      mkdirSync(join(cwd, dir), { recursive: true });
-    }
+    const stateful = this._stateful(gov);
 
     for (const relPath of this._collect()) {
-      const outRel = LAYOUT[relPath] ?? relPath;
-      const isStateful = STATEFUL.has(outRel);
+      const outRel = this._route(relPath, gov);
+      const isStateful = stateful.has(outRel);
 
       if (syncRulesOnly && isStateful) {
         console.log(`[SKIP] ${outRel} (--sync-rules mode)`);
@@ -118,57 +111,94 @@ export class AioWarna {
         }
       }
 
-      const raw = readFileSync(join(TEMPLATES_DIR, relPath), "utf8");
+      const raw = AioFileOperation.read(join(TEMPLATES_DIR, relPath));
       const rendered = this._inject(raw, tokens);
       const dest = join(cwd, outRel);
 
-      mkdirSync(dirname(dest), { recursive: true });
-      writeFileSync(dest, rendered, "utf8");
-      console.log(`${conflict && force ? "[FORCE]" : "[WRITE]"} ${outRel}`);
+      // Soft overwrite: copy whatever is about to be replaced into the backup folder
+      const overwriting = AioFileOperation.exists(dest);
+      if (overwriting) {
+        this._backup(cwd, outRel, stamp);
+      }
+
+      AioFileOperation.ensureDirectory(dirname(dest));
+      AioFileOperation.write(dest, rendered);
+      console.log(
+        `${overwriting ? "[OVERWRITE]" : "[WRITE]"} ${outRel}` +
+        (overwriting ? ` (backup: ${BACKUP_DIR}/${stamp}/${outRel})` : ""),
+      );
     }
 
-    console.log("\n[WARNA] Done. Run: node scripts/session.mjs start");
+    console.log(`\n[WARNA] Done. Run: node ${gov.scriptsDir ?? "scripts"}/session.mjs start`);
+  }
+
+  /** Maps a template-relative path to the destination declared by the manifest. */
+  private static _route(relPath: string, gov: Record<string, any>): string {
+    const exactKey = FILE_ROUTES[relPath];
+    if (exactKey && gov[exactKey]) {
+      return gov[exactKey];
+    }
+
+    const [head, ...rest] = relPath.split("/");
+    const dirKey = DIR_ROUTES[head];
+    if (!dirKey || !gov[dirKey] || rest.length === 0) {
+      return relPath;
+    }
+
+    return [gov[dirKey], ...rest].join("/");
+  }
+
+  /** Stateful project files (board, status, plan, readme) that `force` alone may replace. */
+  private static _stateful(gov: Record<string, any>): Set<string> {
+    const project = gov.projectDir ?? ".guidance/project";
+    return new Set(
+      [gov.boardFile, gov.readmeDoc, `${project}/STATUS.md`, `${project}/PLAN.md`]
+        .filter(Boolean),
+    );
   }
 
   /** Lists template files relative to the template root (manifest excluded). */
-  private static _collect(dir: string = TEMPLATES_DIR, root: string = TEMPLATES_DIR): string[] {
-    const files: string[] = [];
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        files.push(...this._collect(full, root));
-      } else if (entry.isFile() && entry.name !== "warna.manifest.json") {
-        files.push(relative(root, full).replace(/\\/g, "/"));
-      }
-    }
-    return files;
+  private static _collect(): string[] {
+    return AioFileOperation
+      .listRecursive(TEMPLATES_DIR, file => basename(file) !== "warna.manifest.json")
+      .map(file => AioFileOperation.relative(TEMPLATES_DIR, file));
+  }
+
+  /** Timestamp folder name, e.g. `2026-11-28T10-12-33-123Z`. */
+  private static _stamp(): string {
+    return new Date().toISOString().replace(/[:.]/g, "-");
+  }
+
+  /** Copies an existing target into `${BACKUP_DIR}/${stamp}` before it is replaced. */
+  private static _backup(cwd: string, outRel: string, stamp: string): void {
+    AioFileOperation.copy(join(cwd, outRel), join(cwd, BACKUP_DIR, stamp, outRel));
   }
 
   /** Loads the target manifest if present, otherwise seeds it from the default one. */
-  private static _manifest(cwd: string): Manifest {
-    const defaults: Manifest = JSON.parse(readFileSync(MANIFEST_FILE, "utf8"));
-    const manifestRel = LAYOUT["warna.manifest.json"] ?? "warna.manifest.json";
+  private static _manifest(cwd: string, name?: string): Manifest {
+    const defaults = AioFileOperation.readJson<Manifest>(MANIFEST_FILE);
+    const manifestRel = defaults.governance.manifestFile ?? ".guidance/manifest.json";
     const target = join(cwd, manifestRel);
     const legacy = join(cwd, "warna.manifest.json");
 
-    if (!existsSync(target)) {
+    if (!AioFileOperation.exists(target)) {
       // No manifest yet: adopt a legacy root manifest when present, else seed a fresh one
-      if (existsSync(legacy)) {
-        const migrated: Manifest = JSON.parse(readFileSync(legacy, "utf8"));
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, JSON.stringify(migrated, null, 2) + "\n", "utf8");
-        console.log(`[WARNA] Migrated warna.manifest.json → ${manifestRel}`);
+      if (AioFileOperation.exists(legacy)) {
+        const migrated = AioFileOperation.readJson<Manifest>(legacy);
+        AioFileOperation.ensureDirectory(dirname(target));
+        AioFileOperation.write(target, JSON.stringify(migrated, null, 2) + "\n");
+        console.log(`[WARNA] Migrated warna.manifest.json → ${manifestRel} (original left untouched)`);
         return this._merge(defaults, migrated);
       }
 
-      const created = { ...defaults, name: basename(cwd) };
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, JSON.stringify(created, null, 2) + "\n", "utf8");
+      const created = { ...defaults, name: name ?? basename(cwd) };
+      AioFileOperation.ensureDirectory(dirname(target));
+      AioFileOperation.write(target, JSON.stringify(created, null, 2) + "\n");
       console.log(`[WARNA] Created ${manifestRel}`);
       return created;
     }
 
-    const user = JSON.parse(readFileSync(target, "utf8"));
+    const user = AioFileOperation.readJson<Partial<Manifest>>(target);
     return this._merge(defaults, user);
   }
 
@@ -235,11 +265,11 @@ export class AioWarna {
     relPath: string,
     override: Manifest["overrideConditions"],
   ): { type: "exact" | "misplaced"; foundAt: string } | null {
-    if (existsSync(join(cwd, relPath))) {
+    if (AioFileOperation.exists(join(cwd, relPath))) {
       return { type: "exact", foundAt: relPath };
     }
     for (const altRel of override?.alternativePaths?.[relPath] ?? []) {
-      if (existsSync(join(cwd, altRel))) {
+      if (AioFileOperation.exists(join(cwd, altRel))) {
         return { type: "misplaced", foundAt: altRel };
       }
     }

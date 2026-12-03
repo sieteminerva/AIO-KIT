@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { Config, PluginConfig } from 'svgo';
 import { AioFileOperation } from '../class/FileOperation.class.js';
 import type { ImageOptions } from '../class/ImageProcessor.class.js';
@@ -13,6 +14,14 @@ export interface SvgOptions extends Omit<ImageOptions, 'preset'> {
   currentColor?: string;
   cssStyle?: string;
   plugins?: PluginConfig[];
+}
+
+/** Options for {@link SvgProcessor.collectFile}. */
+export interface SvgFileOptions extends SvgOptions {
+  /** Folder that receives the optimized `.svg` files. */
+  outputDir: string;
+  /** Path prefix used in `url()` — relative to the generated CSS file. Defaults to `icon`. */
+  href?: string;
 }
 
 export class SvgProcessor extends AioFileOperation {
@@ -81,6 +90,48 @@ export class SvgProcessor extends AioFileOperation {
     );
   }
 
+  /**
+   * Optimizes the SVG, writes the result into `options.outputDir` as `<name>.svg`,
+   * and returns a CSS rule whose `mask-image` links to that file instead of
+   * inlining a data URI.
+   *
+   * @param filepath - Path of the source `.svg` file.
+   * @param options - SVG options plus the target folder. `preset` is forced to `css-icon`.
+   * @returns The generated CSS rule (selector + `mask-image` link).
+   * @example
+   * ```typescript
+   * const rule = await new SvgProcessor().collectFile('./icons/home.svg', {
+   *   outputDir: './icons/icon',
+   *   href: 'icon',
+   *   cssStyle: 'color: currentColor;',
+   * });
+   * ```
+   */
+  async collectFile(filepath: string, options: SvgFileOptions): Promise<string> {
+    this.filepath = filepath;
+    this.filename = this._getFilename(this.filepath);
+    this.ext = this._getExtension(this.filepath);
+
+    if (this.ext !== '.svg') {
+      throw new Error(`Unsupported file format: ${this.ext}`);
+    }
+
+    const svgString = await this.read(filepath);
+    const optimized = await this.optimizeSvg(svgString, { ...options, preset: 'css-icon' });
+
+    await this.isDirectoryExists(options.outputDir);
+    const name = `${this.filename}.svg`;
+    await this.write(join(options.outputDir, name), optimized);
+
+    const href = `${options.href ?? 'icon'}/${name}`.replace(/\\/g, '/');
+    return this.createCssRule(
+      href,
+      options.cssClassPrefix ?? 'icon',
+      this.dotify(this.filename),
+      options.cssStyle
+    );
+  }
+
   private async optimizeSvg(svgString: string, options: SvgOptions, asDataUri = false): Promise<string> {
     const overrides: Record<string, boolean | undefined | object> = {}; // Izinkan object untuk override kompleks
 
@@ -143,12 +194,12 @@ export class SvgProcessor extends AioFileOperation {
     return optimize(svgString, config).data;
   }
 
-  private createCssRule(dataUri: string, classPrefix: string, iconName: string, cssStyle?: string): string {
+  private createCssRule(source: string, classPrefix: string, iconName: string, cssStyle?: string): string {
     // FIX: Replaced formatting style to support optional inline styles cleanly
     const extraStyles = cssStyle ? `\n  ${cssStyle.replace(/;\s*$/, '')};` : '';
     const selector = `i.${classPrefix}.${iconName},\ni.${iconName}.${classPrefix}`;
 
-    return `${selector} {\n  mask-image: url('${dataUri}');${extraStyles}\n}`;
+    return `${selector} {\n  mask-image: url('${source}');${extraStyles}\n}`;
   }
 
   private dotify(value: string): string {

@@ -38,7 +38,8 @@ export async function CreateProjectPrompt(name: string) {
       if (projectType) {
         switch (projectType) {
           case 'warna':
-            AioWarna.init({ cwd: DEST_DIR });
+            // WARNA scaffolds the current folder directly; no extra project subfolder
+            AioWarna.init({ cwd: ROOT_DIR, name: projectName });
             break;
           case 'design':
             scaffolder.DesignProject(DEST_DIR)
@@ -64,6 +65,7 @@ export async function CreateProjectPrompt(name: string) {
   } catch (error) {
     handlePromptError(error)
   } finally {
-    await CreateProjectPrompt(name);
+    // await CreateProjectPrompt(name);
+    process.exit(0);
   }
 }

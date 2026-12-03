@@ -7,8 +7,8 @@
     "guidanceDir": ".guidance",
     "mandatoryDir": ".guidance/mandatory",
     "projectDir": ".guidance/project",
-    "docsDir": ".docs",
-    "scriptsDir": "scripts",
+    "docsDir": "docs",
+    "scriptsDir": ".tools/scripts",
     "manifestFile": ".guidance/manifest.json",
     "warnaDoc": ".guidance/warna.md",
     "boardFile": ".guidance/project/REGISTRY.md",
@@ -86,9 +86,9 @@
     {
       "name": "Rituals & Scripts",
       "paths": [
-        "scripts/**"
+        ".tools/scripts/**"
       ],
-      "router": "scripts/session.mjs"
+      "router": ".tools/scripts/session.mjs"
     },
     {
       "name": "Source",
@@ -132,10 +132,10 @@
   "rituals": {
     "gitLogCount": 8,
     "sessionNotesFile": ".temp/session-notes.txt",
-    "verifyCommand": "node scripts/session.mjs lint",
+    "verifyCommand": "node .tools/scripts/session.mjs lint",
     "verifyPipeline": [
-      "node scripts/session.mjs lint",
-      "node scripts/catalogue.mjs --check"
+      "node .tools/scripts/session.mjs lint",
+      "node .tools/scripts/catalogue.mjs --check"
     ]
   }
 }

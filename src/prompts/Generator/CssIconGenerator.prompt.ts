@@ -1,4 +1,4 @@
-import { input } from "@inquirer/prompts";
+import { input, select } from "@inquirer/prompts";
 import { dirname, resolve } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { greenBright, red } from "yoctocolors";
@@ -12,9 +12,9 @@ const SELECT_ALL = 'TRIGGER_SELECT_ALL';
 /**
  * Generates an `aio-icon.css` file from a selection of SVG files.
  *
- * Flow: pick files → set `cssStyle` → every SVG is optimized into a `mask-image`
- * data URI and collected as one CSS rule. This prompt only generates CSS — it
- * does not write the optimized `.svg` files (`ImageOptimizerPrompt` does that).
+ * Flow: pick files → set `cssStyle` → choose an output mode. `file` writes
+ * every optimized SVG into an `icon/` folder and links it from the CSS;
+ * `inline` keeps the legacy behaviour and embeds each SVG as a data URI.
  *
  * @param {string} [filepath] - Directory that contains the SVG files. Relative paths
  * resolve against `process.cwd()`; an absolute path (as passed by menu dialogs) is used as-is.
@@ -60,16 +60,31 @@ export async function CssIconGeneratorPrompt(filepath?: string, filename: string
       default: 'display: inline-block; color: currentColor;'
     });
 
+    const mode = await select({
+      message: 'How should each icon be referenced from the CSS?',
+      choices: [
+        { name: 'External file — link icon/*.svg (smaller CSS)', value: 'file' },
+        { name: 'Inline data URI — embed the SVG in aio-icon.css (legacy)', value: 'inline' },
+      ],
+      default: 'file',
+    });
+
     // preset is pinned to `css-icon`; no other SVGO option is exposed here
     const options: SvgOptions = { preset: 'css-icon', cssStyle };
 
-    const cssPath = resolve(dirname(selected[0]), 'aio-icon.css');
+    const cssDir = dirname(selected[0]);
+    const cssPath = resolve(cssDir, 'aio-icon.css');
+    const iconDir = resolve(cssDir, 'icon');
 
     const rules: string[] = [];
     const failed: string[] = [];
     for (const file of selected) {
       try {
-        rules.push(await processor.collect(file, options));
+        rules.push(
+          mode === 'inline'
+            ? await processor.collect(file, options)
+            : await processor.collectFile(file, { ...options, outputDir: iconDir, href: 'icon' })
+        );
       } catch {
         // one broken SVG must not abort the whole batch
         failed.push(file);
@@ -82,6 +97,9 @@ export async function CssIconGeneratorPrompt(filepath?: string, filename: string
     }
 
     await writeFile(cssPath, `${rules.join('\n\n')}\n`, 'utf8');
+    if (mode === 'file') {
+      console.log(greenBright(`${rules.length} SVG files optimized into ${iconDir}`));
+    }
     console.log(greenBright(`${rules.length} icons collected into ${cssPath}`));
 
     if (failed.length > 0) {
