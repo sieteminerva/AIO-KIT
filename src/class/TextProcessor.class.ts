@@ -12,6 +12,7 @@ import {
 } from "@google-cloud/vertexai"; // Import Vertex AI classes
 import { TranslationServiceClient } from "@google-cloud/translate";
 import { google } from "@google-cloud/translate/build/protos/protos.js";
+import fetch from "node-fetch";
 
 export interface InsertOptions {
   [key: string]: string;
@@ -27,6 +28,38 @@ export interface AnalyzeResult {
   wordCount: number;
   lineCount: number;
   uniqueWords?: number; // New: Count of unique words
+}
+
+export interface TranslateOptions {
+  /** Source language code (e.g. 'en' or 'en-US'). Empty/omitted = auto-detect. */
+  source?: string;
+  /** Apps Script web app URL. Defaults to `process.env.TRANSLATE_APP_URL`. */
+  url?: string;
+  /** Shared secret sent as the `key` parameter. Defaults to `process.env.TRANSLATE_APP_KEY`. */
+  key?: string;
+  /** Max characters per request chunk. Defaults to 4000. */
+  maxChunkSize?: number;
+  /** Per-request timeout in milliseconds. Defaults to 30000. */
+  timeoutMs?: number;
+  /** Max retry attempts per chunk for transient failures. Defaults to 3. */
+  retries?: number;
+  /** Base delay (ms) for exponential backoff. Defaults to 500. */
+  baseDelayMs?: number;
+}
+
+/**
+ * Error thrown by the Apps Script translate request that carries whether the
+ * failure is worth retrying. Transient failures (throttling, 5xx, network,
+ * timeouts, HTML error pages) are retryable; permanent ones (401/400) are not.
+ */
+class RetryableError extends Error {
+  constructor(
+    message: string,
+    public readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = 'RetryableError';
+  }
 }
 
 /**
@@ -114,7 +147,8 @@ export type AioTextProcessorMethods = 'summarized' | 'translate' | 'split' | 'fi
  * @see {@link AioTextProcessor.initAuth }  - Initializes the authentication for Google Cloud services.
  * @see {@link AioTextProcessor.initGoogleClients }  - Initializes the Vertex AI and Translate clients.
  * @see {@link AioTextProcessor.summarized }  - Summarizes the content of a text file using the Gemini AI model.
- * @see {@link AioTextProcessor.translate }  - Translates the content of a text file to a specified target language.
+ * @see {@link AioTextProcessor.translate }  - Translates the content of a text file via the free Google Apps Script REST endpoint.
+ * @see {@link AioTextProcessor.CloudTranslation }  - Translates the content of a text file using the paid Google Cloud Translation API.
  * @see {@link AioTextProcessor.read }  - Reads the content of a file, handling different file types (.docx, .pdf, .txt).
  * @see {@link AioTextProcessor.merge }  - Merges the content of multiple files into a single string.
  * @see {@link AioTextProcessor.split }  - Splits the content of a text file into chunks of a specified size.
@@ -296,7 +330,68 @@ export class AioTextProcessor extends AioFileOperation {
   }
 
   /**
-   * Translates the content of a text file to a specified target language using the Google Translate API.
+   * Translates the content of a text file using the free Google Apps Script
+   * web-app REST endpoint (backed by `LanguageApp.translate`), avoiding Cloud
+   * Translation API billing.
+   *
+   * The endpoint URL and shared secret are read from `TRANSLATE_APP_URL` and
+   * `TRANSLATE_APP_KEY` (or passed via `options`). Large files are split into
+   * chunks so each REST call stays within the Apps Script payload limits.
+   *
+   * @param {string} filePath - The path to the file to translate.
+   * @param {string} [targetLanguage='id-ID'] - Target language code. Region is
+   *   stripped automatically (`en-US` -> `en`) since `LanguageApp` expects
+   *   ISO-639-1 codes.
+   * @param {TranslateOptions} [options] - Optional endpoint/override settings.
+   * @returns {Promise<AioTextProcessor>} - Resolves to the instance with the
+   *   translated content stored in `content`.
+   *
+   * @example
+   * ```typescript
+   * process.env.TRANSLATE_APP_URL = 'https://script.google.com/macros/s/.../exec';
+   * process.env.TRANSLATE_APP_KEY = 'AIO-KIT-@123';
+   * const processor = new AioTextProcessor();
+   * await processor.translate('path/to/your/file.txt', 'en-US');
+   * console.log(processor.content);
+   * ```
+   */
+  async translate(filePath: string, targetLanguage: string = 'id-ID', options: TranslateOptions = {}): Promise<AioTextProcessor> {
+    const url = options.url || process.env.TRANSLATE_APP_URL;
+    const key = options.key || process.env.TRANSLATE_APP_KEY;
+    const target = this.normalizeLang(targetLanguage);
+    const source = options.source ? this.normalizeLang(options.source) : '';
+    const maxChunkSize = options.maxChunkSize ?? 4000;
+    const timeoutMs = options.timeoutMs ?? 30000;
+    const retries = options.retries ?? 3;
+    const baseDelayMs = options.baseDelayMs ?? 500;
+
+    if (!url || !key) {
+      const message = 'Translate endpoint is not configured. Set TRANSLATE_APP_URL and TRANSLATE_APP_KEY, or pass them via options.';
+      console.warn(message);
+      this.content = message;
+      return this;
+    }
+
+    try {
+      const content = await this.read(filePath);
+      const chunks = this.chunkText(content, maxChunkSize);
+      const translated: string[] = [];
+
+      for (const chunk of chunks) {
+        translated.push(await this.translateChunk(chunk, source, target, url, key, timeoutMs, retries, baseDelayMs));
+      }
+
+      this.content = translated.join('');
+      return this;
+    } catch (error) {
+      console.error(`Error translating file ${filePath}:`, error);
+      this.content = `Error translating file ${filePath}: ` + (error as Error).message;
+      return this;
+    }
+  }
+
+  /**
+   * Translates the content of a text file to a specified target language using the paid Google Cloud Translation API.
    *
    * @param {string} filePath - The path to the file to translate.
    * @param {string} [targetLanguage='id-ID'] - The target language code in 'xx-XX' format (e.g., 'en-US', 'es-ES'). Defaults to 'id-ID' (Indonesian).
@@ -306,11 +401,11 @@ export class AioTextProcessor extends AioFileOperation {
    * @example
    * ```typescript
    * const processor = new AioTextProcessor();
-   * await processor.translate('path/to/your/file.txt', 'en-US'); // Translate to English (US)
+   * await processor.CloudTranslation('path/to/your/file.txt', 'en-US'); // Translate to English (US)
    * console.log(processor.content); // Output the translated text
    * ```
    */
-  async translate(filePath: string, targetLanguage: string = 'id-ID'): Promise<AioTextProcessor> {
+  async CloudTranslation(filePath: string, targetLanguage: string = 'id-ID'): Promise<AioTextProcessor> {
     // Wait for the clients to be ready before proceeding
     try {
       if (!/^[a-z]{2}-[A-Z]{2}$/.test(targetLanguage)) {
@@ -350,6 +445,127 @@ export class AioTextProcessor extends AioFileOperation {
       this.content = `Error translating file ${filePath}:` + error;
       return this;
     }
+  }
+
+  /**
+   * Normalizes a language code to ISO-639-1 (e.g. `en-US` -> `en`) because
+   * `LanguageApp.translate` does not accept region subtags.
+   * @private
+   */
+  private normalizeLang(code: string): string {
+    return (code || '').split(/[-_]/)[0].toLowerCase();
+  }
+
+  /**
+   * Splits text into chunks no longer than `max`, preferring paragraph, then
+   * line, then sentence boundaries. Concatenating the chunks reproduces the
+   * original text exactly.
+   * @private
+   */
+  private chunkText(text: string, max: number): string[] {
+    if (text.length <= max) return [text];
+    const chunks: string[] = [];
+    let rest = text;
+    while (rest.length > max) {
+      let cut = rest.lastIndexOf('\n\n', max);
+      if (cut <= 0) cut = rest.lastIndexOf('\n', max);
+      if (cut <= 0) {
+        // Keep the sentence terminator inside the previous chunk so the
+        // translator never sees a chunk that starts with punctuation.
+        cut = Math.max(
+          rest.lastIndexOf('. ', max),
+          rest.lastIndexOf('! ', max),
+          rest.lastIndexOf('? ', max),
+        ) + 1;
+      }
+      if (cut <= 0) cut = max;
+      chunks.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    if (rest.length) chunks.push(rest);
+    return chunks;
+  }
+
+  /**
+   * Sends a single chunk to the Apps Script endpoint, retrying transient
+   * failures (throttling, 5xx, network errors, timeouts, HTML error pages)
+   * with exponential backoff + jitter. Permanent failures such as bad or
+   * missing credentials fail fast without retrying.
+   * @private
+   */
+  private async translateChunk(
+    text: string,
+    source: string,
+    target: string,
+    url: string,
+    key: string,
+    timeoutMs: number,
+    maxRetries = 3,
+    baseDelayMs = 500,
+  ): Promise<string> {
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, source, target, key }),
+          signal: controller.signal as any,
+        });
+
+        const raw = await response.text();
+        let data: any;
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          // Apps Script often returns an HTML throttle/error page with HTTP 200.
+          throw new RetryableError(
+            `Invalid JSON response (HTTP ${response.status}): ${raw.slice(0, 200)}`,
+            response.status === 200 || response.status === 429 || response.status >= 500,
+          );
+        }
+
+        if (!response.ok || data.error) {
+          const errMsg = String(data.error || raw);
+          const retryable =
+            response.status === 429 ||
+            response.status >= 500 ||
+            /too many times|service invoked|rate limit|timeout|try again/i.test(errMsg);
+
+          throw new RetryableError(
+            `Translate endpoint error (HTTP ${response.status}): ${errMsg}`,
+            retryable,
+          );
+        }
+
+        if (typeof data.translatedText !== 'string') {
+          throw new RetryableError(`Unexpected response payload: ${raw.slice(0, 200)}`, false);
+        }
+
+        return data.translatedText;
+      } catch (error) {
+        lastError = error;
+
+        // Plain errors (network/timeout/abort) are transient; RetryableError
+        // controls its own fate. Permanent errors fail fast.
+        const retryable = error instanceof RetryableError ? error.retryable : true;
+        if (!retryable || attempt === maxRetries) {
+          break;
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+
+      // Exponential backoff + jitter: 500ms, ~1000ms, ~2000ms.
+      const delay = baseDelayMs * Math.pow(2, attempt) + Math.floor(Math.random() * 250);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+
+    throw lastError;
   }
 
 

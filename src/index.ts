@@ -1,14 +1,19 @@
 #!/usr/bin/env node --no-warnings
 
 import * as dotenv from 'dotenv';
-dotenv.config();
-
 import { Option, program as aio } from 'commander';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blueBright, greenBright } from 'yoctocolors';
 import type { AioTextProcessorMethods } from './class/TextProcessor.class.js';
+
+// Resolve `.env` from the current directory first, then fall back to the package
+// root (`dest/..`) so the linked `aio` binary still finds it when run elsewhere.
+const DEST_ROOT = dirname(fileURLToPath(import.meta.url));
+const PACKAGE_ROOT = dirname(DEST_ROOT);
+dotenv.config();
+dotenv.config({ path: join(PACKAGE_ROOT, '.env') });
 
 // Command modules are imported lazily inside each action, so `aio --version`
 // and `aio --help` never pay for the heavy dependency graph.
@@ -21,7 +26,6 @@ import type { AioTextProcessorMethods } from './class/TextProcessor.class.js';
  * every command that needs a template or an asset fails later, deep inside a prompt.
  * One check at the root command turns that into a single actionable line.
  */
-const DEST_ROOT = dirname(fileURLToPath(import.meta.url));
 const REQUIRED_ASSETS: Array<{ path: string; hint: string }> = [
   {
     path: join(DEST_ROOT, 'lib', 'templates', 'WARNA', 'warna.manifest.json'),

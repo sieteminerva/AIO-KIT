@@ -41,7 +41,6 @@ export async function processFile(processor: AioTextProcessor, filepath: string,
     case 'purify':
     case 'analyze':
     case 'summarized':
-    case 'translate':
       result = await processor[engineName as keyof AioTextProcessor](filepath);
       break;
     default:
