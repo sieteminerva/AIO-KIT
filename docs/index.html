@@ -172,13 +172,180 @@
 </code><button type="button">Copy</button></pre>
 
 <p>Builds Vite targets for Google Apps Script, website development, or documentation.</p>
-<a id="7-file-conversion" class="tsd-anchor"></a><h3 class="tsd-anchor-link">7. File conversion<a href="#7-file-conversion" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">file</span><span class="hl-2"> </span><span class="hl-4">--name</span><span class="hl-2"> </span><span class="hl-3">myFile.txt</span><span class="hl-2"> </span><span class="hl-4">--path</span><span class="hl-2"> </span><span class="hl-3">./output</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">file</span><span class="hl-2"> </span><span class="hl-4">--name</span><span class="hl-2"> </span><span class="hl-3">html.json</span><span class="hl-2"> </span><span class="hl-4">--path</span><span class="hl-2"> </span><span class="hl-3">.</span><span class="hl-2"> </span><span class="hl-4">--options</span><span class="hl-2"> </span><span class="hl-4">true</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">file</span>
+<a id="7-file-conversion" class="tsd-anchor"></a><h3 class="tsd-anchor-link">7. File conversion<a href="#7-file-conversion" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><p>Converts documents between structured formats. It scans the current directory, lets you multi-select files, converts them, and writes the result beside the source with the new extension.</p>
+<pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">file</span><span class="hl-2">                              </span><span class="hl-0"># interactive: pick a task, then select files</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">file</span><span class="hl-2"> </span><span class="hl-4">--name</span><span class="hl-2"> </span><span class="hl-3">data.json</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">.</span><span class="hl-2"> </span><span class="hl-4">--options</span><span class="hl-2"> </span><span class="hl-4">true</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">F</span>
 </code><button type="button">Copy</button></pre>
 
-<a id="8-image-processing" class="tsd-anchor"></a><h3 class="tsd-anchor-link">8. Image processing<a href="#8-image-processing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">image</span><span class="hl-2"> </span><span class="hl-4">--name</span><span class="hl-2"> </span><span class="hl-3">myImage.png</span><span class="hl-2"> </span><span class="hl-4">--path</span><span class="hl-2"> </span><span class="hl-3">./output</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">image</span><span class="hl-2"> </span><span class="hl-4">--name</span><span class="hl-2"> </span><span class="hl-3">picture.jpg</span><span class="hl-2"> </span><span class="hl-4">--path</span><span class="hl-2"> </span><span class="hl-3">.</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">image</span>
+<p>Options:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-n, --name &lt;file&gt;</code></td>
+<td>Seed a file name.</td>
+</tr>
+<tr>
+<td><code>-p, --path &lt;dir&gt;</code></td>
+<td>Source/target directory.</td>
+</tr>
+<tr>
+<td><code>-o, --options &lt;true&gt;</code></td>
+<td>Extra options forwarded to the HTML parser/converter.</td>
+</tr>
+</tbody>
+</table>
+<p>Implemented conversion tasks (also reachable from <code>aio utility</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>From → To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>html to json</td>
+<td><code>.html</code> → <code>.json</code></td>
+</tr>
+<tr>
+<td>html to markdown</td>
+<td><code>.html</code> → <code>.md</code></td>
+</tr>
+<tr>
+<td>markdown to html</td>
+<td><code>.md</code> → <code>.html</code></td>
+</tr>
+<tr>
+<td>json to csv</td>
+<td><code>.json</code> → <code>.csv</code></td>
+</tr>
+<tr>
+<td>csv to json</td>
+<td><code>.csv</code> → <code>.json</code></td>
+</tr>
+<tr>
+<td>json to yaml</td>
+<td><code>.json</code> → <code>.yaml</code></td>
+</tr>
+<tr>
+<td>yaml to json</td>
+<td><code>.yaml</code> → <code>.json</code></td>
+</tr>
+<tr>
+<td>csv to yaml</td>
+<td><code>.csv</code> → <code>.yaml</code></td>
+</tr>
+<tr>
+<td>yaml to csv</td>
+<td><code>.yaml</code> → <code>.csv</code></td>
+</tr>
+</tbody>
+</table>
+<p>Example: convert selected YAML files to CSV —</p>
+<pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">file</span><span class="hl-2">        </span><span class="hl-0"># choose &quot;yaml to csv&quot;, then select files</span>
 </code><button type="button">Copy</button></pre>
 
-<a id="9-image-optimizer" class="tsd-anchor"></a><h3 class="tsd-anchor-link">9. Image optimizer<a href="#9-image-optimizer" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">optimizer</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">./images</span><span class="hl-2"> </span><span class="hl-4">-n</span><span class="hl-2"> </span><span class="hl-3">myImage.png</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">optimizer</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">.</span><span class="hl-2"> </span><span class="hl-4">-n</span><span class="hl-2"> </span><span class="hl-3">picture.jpg</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">optimizer</span>
+<p>Output keeps the base name and swaps the extension (<code>posts.yaml</code> → <code>posts.csv</code>).</p>
+<a id="8-image-processing" class="tsd-anchor"></a><h3 class="tsd-anchor-link">8. Image processing<a href="#8-image-processing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><p>Converts images between formats and applies resize, watermark, and encoder options.</p>
+<pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">image</span><span class="hl-2">                             </span><span class="hl-0"># interactive</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">image</span><span class="hl-2"> </span><span class="hl-4">--name</span><span class="hl-2"> </span><span class="hl-3">picture.png</span><span class="hl-2"> </span><span class="hl-4">--path</span><span class="hl-2"> </span><span class="hl-3">./output</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">img</span><span class="hl-2"> </span><span class="hl-4">-n</span><span class="hl-2"> </span><span class="hl-3">logo.webp</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">./assets</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">image</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Options:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-n, --name &lt;file&gt;</code></td>
+<td>Image file or subfolder.</td>
+</tr>
+<tr>
+<td><code>-p, --path &lt;dir&gt;</code></td>
+<td>Source/target directory.</td>
+</tr>
+</tbody>
+</table>
+<p>Flow: select image(s) → choose output format → configure options → confirm output name. Output uses the <code>converted</code> suffix.</p>
+<ul>
+<li><strong>Input formats:</strong> <code>jpg</code>, <code>jpeg</code>, <code>png</code>, <code>webp</code>, <code>gif</code>, <code>tiff</code>, <code>avif</code>, <code>svg</code>.</li>
+<li><strong>Output formats (Sharp):</strong> <code>jpg</code>/<code>jpeg</code>, <code>png</code>, <code>webp</code>, <code>gif</code>, <code>tiff</code>, <code>avif</code>.</li>
+</ul>
+<p>Advanced options:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Details</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Resize</td>
+<td>enable resize, <code>maxWidth</code> (default <code>1000</code>), optional 1:1 crop (<code>squared</code>).</td>
+</tr>
+<tr>
+<td>Watermark</td>
+<td>enable + position: center, north, northeast, east, southeast, south, southwest, west, northwest.</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td><code>1–100</code> (default <code>80</code>).</td>
+</tr>
+<tr>
+<td>JPEG</td>
+<td>progressive, chroma subsampling, trellis quantisation, overshoot deringing, optimize scans/coding, quantization table, mozjpeg.</td>
+</tr>
+<tr>
+<td>AVIF</td>
+<td>quality (1–100), effort (0–9), chroma subsampling (<code>4:2:0</code>/<code>4:4:4</code>), lossless, bit depth (8/10/12).</td>
+</tr>
+<tr>
+<td>PNG / WebP / GIF</td>
+<td>format-specific encoder options (compression/effort/lossless, etc.).</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">image</span><span class="hl-2">       </span><span class="hl-0"># select files, choose webp, set resize + quality</span>
+</code><button type="button">Copy</button></pre>
+
+<a id="9-image-optimizer" class="tsd-anchor"></a><h3 class="tsd-anchor-link">9. Image optimizer<a href="#9-image-optimizer" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><p>Produces production-ready assets: smaller files, optional resize/watermark, and SVGO-based SVG optimization.</p>
+<pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">optimizer</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">optimizer</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">./images</span><span class="hl-2"> </span><span class="hl-4">-n</span><span class="hl-2"> </span><span class="hl-3">myImage.png</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">Opt</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">.</span><span class="hl-2"> </span><span class="hl-4">-n</span><span class="hl-2"> </span><span class="hl-3">picture.jpg</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Options:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-p, --path &lt;dir&gt;</code></td>
+<td>Source directory.</td>
+</tr>
+<tr>
+<td><code>-n, --name &lt;file&gt;</code></td>
+<td>File or subfolder name.</td>
+</tr>
+</tbody>
+</table>
+<p>Output format choice: <strong>webp</strong>, <strong>avif</strong>, <strong>png</strong>, or <strong>svg</strong>.</p>
+<ul>
+<li><strong>Raster (webp/png):</strong> resize + watermark prompts, quality (default <code>70</code>), and automatic tuning — JPEG gets <code>mozjpeg</code> + <code>progressive</code>; PNG gets <code>compressionLevel 8</code> + <code>progressive</code>. Output uses the <code>optimized</code> suffix.</li>
+<li><strong>SVG:</strong> optimized with SVGO. Pick a preset (<code>default</code>, <code>svgo-preset-lite</code>, <code>svgo-preset-default</code>, <code>css-icon</code>) and plugins (<code>cleanupIDs</code>, <code>removeComments</code>, <code>convertShapeToPath</code>, <code>mergePaths</code>, <code>cssStyle</code>, <code>removeRasterImages</code>).</li>
+</ul>
+<pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">optimizer</span><span class="hl-2">   </span><span class="hl-0"># choose svg → select .svg files → configure SVGO presets</span>
 </code><button type="button">Copy</button></pre>
 
 <a id="10-publish--compile-declarations" class="tsd-anchor"></a><h3 class="tsd-anchor-link">10. Publish / compile declarations<a href="#10-publish--compile-declarations" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">publish</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">./src</span><br/><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">publish</span><span class="hl-2"> </span><span class="hl-4">-p</span><span class="hl-2"> </span><span class="hl-3">./lib</span><span class="hl-2"> </span><span class="hl-4">-n</span><span class="hl-2"> </span><span class="hl-3">main</span>
@@ -223,12 +390,35 @@
 <pre><code class="typescript"><span class="hl-5">import</span><span class="hl-2"> { </span><span class="hl-6">AiServiceProviders</span><span class="hl-2"> } </span><span class="hl-5">from</span><span class="hl-2"> </span><span class="hl-3">&quot;./class/AiServiceProviders.js&quot;</span><span class="hl-2">;</span><br/><br/><span class="hl-4">const</span><span class="hl-2"> </span><span class="hl-7">ai</span><span class="hl-2"> = </span><span class="hl-6">AiServiceProviders</span><span class="hl-2">.</span><span class="hl-1">fromEnv</span><span class="hl-2">();</span><br/><span class="hl-4">const</span><span class="hl-2"> </span><span class="hl-7">summary</span><span class="hl-2"> = </span><span class="hl-5">await</span><span class="hl-2"> </span><span class="hl-6">ai</span><span class="hl-2">.</span><span class="hl-1">chat</span><span class="hl-2">([{ </span><span class="hl-6">role:</span><span class="hl-2"> </span><span class="hl-3">&quot;user&quot;</span><span class="hl-2">, </span><span class="hl-6">content:</span><span class="hl-2"> </span><span class="hl-3">&quot;Summarize: ...&quot;</span><span class="hl-2"> }]);</span>
 </code><button type="button">Copy</button></pre>
 
-<a id="translation-free-no-billing" class="tsd-anchor"></a><h2 class="tsd-anchor-link">Translation (free, no billing)<a href="#translation-free-no-billing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2><p><code>translate</code> sends chunks to a Google Apps Script web app that wraps <code>LanguageApp.translate</code>:</p>
-<ul>
-<li><code>TRANSLATE_APP_URL</code> — the <code>/exec</code> deployment URL.</li>
-<li><code>TRANSLATE_APP_KEY</code> — shared secret sent as the <code>key</code> parameter.</li>
-</ul>
-<p>Large documents are chunked automatically, and transient failures are retried with exponential backoff + jitter.</p>
+<a id="translation-free-no-billing" class="tsd-anchor"></a><h2 class="tsd-anchor-link">Translation (free, no billing)<a href="#translation-free-no-billing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2><p><code>translate</code> calls a Google Apps Script web app that wraps <code>LanguageApp.translate</code> — no Cloud Translation billing required.</p>
+<a id="1-copy-the-translate-app-template" class="tsd-anchor"></a><h3 class="tsd-anchor-link">1. Copy the translate app template<a href="#1-copy-the-translate-app-template" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><blockquote>
+<p>👉 <a href="https://script.google.com/d/1E_VymhHNzXZjJK5-Rz6k7NmUztodkkkWS7k-TPxuTRZh_GI4e2Bugu2u/edit?usp=sharing/copy"><strong>Click here to copy the template</strong></a></p>
+</blockquote>
+<p>This copies the Apps Script project into your Google Drive.</p>
+<a id="2-deploy-it-as-a-web-app" class="tsd-anchor"></a><h3 class="tsd-anchor-link">2. Deploy it as a web app<a href="#2-deploy-it-as-a-web-app" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><ol>
+<li>Open the copied project in the Apps Script editor.</li>
+<li><strong>Project Settings → Script Properties → Add property</strong>: <code>API_KEY</code> = your shared secret (e.g. <code>AIO-KIT-123</code>).</li>
+<li><strong>Deploy → New deployment → Web app</strong>.</li>
+<li>Set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>.</li>
+<li>Click <strong>Deploy</strong> and authorize when prompted.</li>
+<li>Copy the <strong>Web app URL</strong> (ends with <code>/exec</code>).</li>
+<li>Add it to <code>.env</code>:</li>
+</ol>
+<pre><code class="env">TRANSLATE_APP_URL="https://script.google.com/macros/s/xxxx/exec"
+TRANSLATE_APP_KEY="AIO-KIT-123"
+</code><button type="button">Copy</button></pre>
+
+<blockquote>
+<p>After editing the script, use <strong>Deploy → Manage deployments → Edit → Version: New version → Deploy</strong> so the URL stays the same.</p>
+</blockquote>
+<a id="3-verify" class="tsd-anchor"></a><h3 class="tsd-anchor-link">3. Verify<a href="#3-verify" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3><pre><code class="bash"><span class="hl-1">curl</span><span class="hl-2"> </span><span class="hl-4">-sL</span><span class="hl-2"> </span><span class="hl-3">&quot;</span><span class="hl-6">$TRANSLATE_APP_URL</span><span class="hl-3">?text=Hello%20world&amp;target=id&amp;key=AIO-KIT-123&quot;</span><br/><span class="hl-0"># {&quot;translatedText&quot;:&quot;Halo dunia&quot;,&quot;cached&quot;:false}</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Then run:</p>
+<pre><code class="bash"><span class="hl-1">aio</span><span class="hl-2"> </span><span class="hl-3">textminator</span><span class="hl-2"> </span><span class="hl-4">-e</span><span class="hl-2"> </span><span class="hl-3">translate</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Large documents are chunked automatically, and transient failures (throttling, 5xx, timeouts) are retried with exponential backoff + jitter.</p>
 <a id="configuration" class="tsd-anchor"></a><h2 class="tsd-anchor-link">Configuration<a href="#configuration" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2><p>Create a <code>.env</code> in the project root (loaded from the current directory, then the package root):</p>
 <blockquote>
 <p>When running via <code>npx</code> from GitHub, the package lives in a cache with no <code>.env</code> — export these variables in your shell, or place a <code>.env</code> in the directory you run the command from.</p>
@@ -294,4 +484,4 @@ TRANSLATE_APP_KEY="your-shared-secret"
 <li>[ ] Add more AI providers and model presets.</li>
 <li>[ ] Add support for additional project templates.</li>
 </ul>
-</div></div><div class="col-sidebar"><div class="page-menu"><div class="tsd-navigation settings"><details class="tsd-accordion"><summary class="tsd-accordion-summary"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>Settings</h3></summary><div class="tsd-accordion-details"><div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span><ul id="tsd-filter-options"><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-private" name="private"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Private</span></label></li><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div><div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div><details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>On This Page</h3></summary><div class="tsd-accordion-details"><a href="#aio-kit"><span>AIO-<wbr/>KIT</span></a><ul><li><a href="#features"><span>Features</span></a></li><li><a href="#requirements"><span>Requirements</span></a></li><li><a href="#installation"><span>Installation</span></a></li><li><ul><li><a href="#run-instantly-with-npx-no-npm-publish-needed"><span>Run instantly with npx (no npm publish needed)</span></a></li><li><a href="#from-a-local-clone"><span>From a local clone</span></a></li><li><a href="#from-npm-once-published"><span>From npm (once published)</span></a></li></ul></li><li><a href="#usage"><span>Usage</span></a></li><li><a href="#commands"><span>Commands</span></a></li><li><ul><li><a href="#1-start"><span>1. <wbr/>Start</span></a></li><li><a href="#2-project-scaffolding"><span>2. <wbr/>Project scaffolding</span></a></li><li><a href="#3-mock-data-generator"><span>3. <wbr/>Mock data generator</span></a></li><li><a href="#4-utility-tasks"><span>4. <wbr/>Utility tasks</span></a></li><li><a href="#5-text-processing"><span>5. <wbr/>Text processing</span></a></li><li><ul><li><a href="#text-engines"><span>Text engines</span></a></li></ul></li><li><a href="#6-build"><span>6. <wbr/>Build</span></a></li><li><a href="#7-file-conversion"><span>7. <wbr/>File conversion</span></a></li><li><a href="#8-image-processing"><span>8. <wbr/>Image processing</span></a></li><li><a href="#9-image-optimizer"><span>9. <wbr/>Image optimizer</span></a></li><li><a href="#10-publish--compile-declarations"><span>10. <wbr/>Publish / compile declarations</span></a></li></ul></li><li><a href="#ai-providers-summarize"><span>AI providers (summarize)</span></a></li><li><a href="#translation-free-no-billing"><span>Translation (free, no billing)</span></a></li><li><a href="#configuration"><span>Configuration</span></a></li><li><a href="#project-structure"><span>Project structure</span></a></li><li><a href="#development"><span>Development</span></a></li><li><a href="#contributing"><span>Contributing</span></a></li><li><a href="#license"><span>License</span></a></li><li><a href="#support"><span>Support</span></a></li><li><a href="#changelog"><span>Changelog</span></a></li><li><a href="#roadmap"><span>Roadmap</span></a></li></ul></div></details></div><div class="site-menu"><nav class="tsd-navigation"><a href="modules.html">AIO-KIT</a><ul class="tsd-small-nested-navigation" id="tsd-nav-container"><li>Loading...</li></ul></nav></div></div></div><footer><p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a> with <a href="https://github.com/JulianWowra/typedoc-github-theme" target="_blank">typedoc-github-theme</a></p></footer><div class="overlay"></div></body></html>
+</div></div><div class="col-sidebar"><div class="page-menu"><div class="tsd-navigation settings"><details class="tsd-accordion"><summary class="tsd-accordion-summary"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>Settings</h3></summary><div class="tsd-accordion-details"><div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span><ul id="tsd-filter-options"><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-private" name="private"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Private</span></label></li><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div><div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div><details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>On This Page</h3></summary><div class="tsd-accordion-details"><a href="#aio-kit"><span>AIO-<wbr/>KIT</span></a><ul><li><a href="#features"><span>Features</span></a></li><li><a href="#requirements"><span>Requirements</span></a></li><li><a href="#installation"><span>Installation</span></a></li><li><ul><li><a href="#run-instantly-with-npx-no-npm-publish-needed"><span>Run instantly with npx (no npm publish needed)</span></a></li><li><a href="#from-a-local-clone"><span>From a local clone</span></a></li><li><a href="#from-npm-once-published"><span>From npm (once published)</span></a></li></ul></li><li><a href="#usage"><span>Usage</span></a></li><li><a href="#commands"><span>Commands</span></a></li><li><ul><li><a href="#1-start"><span>1. <wbr/>Start</span></a></li><li><a href="#2-project-scaffolding"><span>2. <wbr/>Project scaffolding</span></a></li><li><a href="#3-mock-data-generator"><span>3. <wbr/>Mock data generator</span></a></li><li><a href="#4-utility-tasks"><span>4. <wbr/>Utility tasks</span></a></li><li><a href="#5-text-processing"><span>5. <wbr/>Text processing</span></a></li><li><ul><li><a href="#text-engines"><span>Text engines</span></a></li></ul></li><li><a href="#6-build"><span>6. <wbr/>Build</span></a></li><li><a href="#7-file-conversion"><span>7. <wbr/>File conversion</span></a></li><li><a href="#8-image-processing"><span>8. <wbr/>Image processing</span></a></li><li><a href="#9-image-optimizer"><span>9. <wbr/>Image optimizer</span></a></li><li><a href="#10-publish--compile-declarations"><span>10. <wbr/>Publish / compile declarations</span></a></li></ul></li><li><a href="#ai-providers-summarize"><span>AI providers (summarize)</span></a></li><li><a href="#translation-free-no-billing"><span>Translation (free, no billing)</span></a></li><li><ul><li><a href="#1-copy-the-translate-app-template"><span>1. <wbr/>Copy the translate app template</span></a></li><li><a href="#2-deploy-it-as-a-web-app"><span>2. <wbr/>Deploy it as a web app</span></a></li><li><a href="#3-verify"><span>3. <wbr/>Verify</span></a></li></ul></li><li><a href="#configuration"><span>Configuration</span></a></li><li><a href="#project-structure"><span>Project structure</span></a></li><li><a href="#development"><span>Development</span></a></li><li><a href="#contributing"><span>Contributing</span></a></li><li><a href="#license"><span>License</span></a></li><li><a href="#support"><span>Support</span></a></li><li><a href="#changelog"><span>Changelog</span></a></li><li><a href="#roadmap"><span>Roadmap</span></a></li></ul></div></details></div><div class="site-menu"><nav class="tsd-navigation"><a href="modules.html">AIO-KIT</a><ul class="tsd-small-nested-navigation" id="tsd-nav-container"><li>Loading...</li></ul></nav></div></div></div><footer><p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a> with <a href="https://github.com/JulianWowra/typedoc-github-theme" target="_blank">typedoc-github-theme</a></p></footer><div class="overlay"></div></body></html>

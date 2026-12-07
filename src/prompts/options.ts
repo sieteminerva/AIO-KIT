@@ -123,6 +123,7 @@ export const IMAGE_FORMATS = [
   'webp',
   'gif',
   'tiff',
+  'avif',
   'svg'
 ];
 

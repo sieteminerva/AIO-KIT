@@ -45,13 +45,14 @@ export async function ImageOptimizerPrompt(filepath: string, filename: string = 
       message: 'Select Output Image Format:',
       choices: [
         { name: 'webp', value: 'webp' },
+        { name: 'avif', value: 'avif' },
         { name: 'png', value: 'png' },
         { name: 'svg', value: 'svg' }
       ]
     });
 
     // search for images in `process.cwd()` with filtered extensions
-    const imageToSearch = imageOutputFormat === 'svg' ? ['.svg'] : ['.jpeg', '.jpg', '.png', '.webp', '.gif', '.tiff'];
+    const imageToSearch = imageOutputFormat === 'svg' ? ['.svg'] : ['.jpeg', '.jpg', '.png', '.webp', '.gif', '.tiff', '.avif'];
     const folder = await converter.search(DIR, imageToSearch, false) as Dirent[];
     const fileSelected = await SelectImageFilesPrompt(folder);
 

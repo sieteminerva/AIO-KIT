@@ -8,6 +8,7 @@ import { SetJpegOptionsPrompt } from "./SetJpegOptions.prompt.js";
 import { SetPngOptionsPrompt } from "./SetPngOptions.prompt.js";
 import { SetGifOptionsPrompt } from "./SetGifOptions.prompt.js";
 import { SetWebpOptionsPrompt } from "./SetWebpOptions.prompt.js";
+import { SetAvifOptionsPrompt } from "./SetAvifOptions.prompt.js";
 
 // Mapping of image formats to their corresponding sharp options interfaces
 const imageFormatOptionsMap: { [key: string]: keyof Sharp } = {
@@ -17,6 +18,7 @@ const imageFormatOptionsMap: { [key: string]: keyof Sharp } = {
   'webp': 'webp',
   'gif': 'gif',
   'tiff': 'tiff',
+  'avif': 'avif',
 };
 
 enum MainOption {
@@ -110,6 +112,10 @@ export async function SetAdvancedImageOptionsPrompt(imageFormat: string): Promis
         if (sharpFormat === 'gif') {
           const gifOptions = await SetGifOptionsPrompt() as Partial<ImageOptions>;
           Object.assign(options, gifOptions)
+        }
+        if (sharpFormat === 'avif') {
+          const avifOptions = await SetAvifOptionsPrompt() as Partial<ImageOptions>;
+          Object.assign(options, avifOptions)
         }
         // Add quality option for every image format
         options.quality = await number({ message: 'Image quality (1-100):', default: 80 });

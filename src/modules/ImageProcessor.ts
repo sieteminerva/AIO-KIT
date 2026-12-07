@@ -6,6 +6,7 @@
 export * from "../prompts/Image/components/AdvancedImageOptions.prompt";
 export * from "../prompts/Image/components/SelectImageFiles.prompt";
 export * from "../prompts/Image/components/SetGifOptions.prompt";
+export * from "../prompts/Image/components/SetAvifOptions.prompt";
 export * from "../prompts/Image/components/SetJpegOptions.prompt";
 export * from "../prompts/Image/components/SetPngOptions.prompt";
 export * from "../prompts/Image/components/SetWebpOptions.prompt";

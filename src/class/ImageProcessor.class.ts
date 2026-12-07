@@ -62,6 +62,8 @@ export interface ImageOptions extends JpegOptions, PngOptions, WebpOptions,
   optimize?: boolean;
   density?: number;
   background?: string;
+  /** AVIF bit depth (8, 10, or 12). `TiffOptions` reserves `bitdepth`, so AVIF uses this field. */
+  avifBitdepth?: 8 | 10 | 12;
 }
 
 /**
@@ -84,12 +86,12 @@ export interface StitchOptions extends GifOptions {
 /**
  * @type ImageFormat
  * Represents the supported image formats.
- * @property {'jpg' | 'jpeg' | 'png' | 'webp' | 'tiff' | 'gif'}
+ * @property {'jpg' | 'jpeg' | 'png' | 'webp' | 'tiff' | 'gif' | 'avif'}
  */
-export type ImageFormat = 'jpg' | 'jpeg' | 'png' | 'webp' | 'tiff' | 'gif';
+export type ImageFormat = 'jpg' | 'jpeg' | 'png' | 'webp' | 'tiff' | 'gif' | 'avif';
 
 /** Formats that a vector source such as SVG can be rasterized into. */
-const RASTER_FORMATS = ['png', 'jpg', 'jpeg', 'webp', 'tiff', 'gif'] as const;
+const RASTER_FORMATS = ['png', 'jpg', 'jpeg', 'webp', 'tiff', 'gif', 'avif'] as const;
 
 
 /**
@@ -99,7 +101,7 @@ const RASTER_FORMATS = ['png', 'jpg', 'jpeg', 'webp', 'tiff', 'gif'] as const;
 * 
 * ### Features
 * 
-* -   **Image Conversion**: Convert images between various formats (JPEG, PNG, WebP, TIFF, GIF).
+* -   **Image Conversion**: Convert images between various formats (JPEG, PNG, WebP, TIFF, GIF, AVIF).
 * -   **Resizing**: Resize images while maintaining aspect ratio or crop to a square.
 * -   **Watermarking**: Add watermarks to images with customizable position and opacity.
 * -   **Metadata**: Set EXIF metadata such as description, author, copyright, and keywords.
@@ -366,7 +368,7 @@ export class AioImageProcessor extends AioFileOperation {
     this.ext = this._getExtension(this.filepath);
     // console.log(`this.ext: ${this.ext}`);
 
-    if (!['.png', '.jpg', '.jpeg', '.webp', '.tiff', '.gif', '.svg'].includes(this.ext)) {
+    if (!['.png', '.jpg', '.jpeg', '.webp', '.tiff', '.gif', '.avif', '.svg'].includes(this.ext)) {
       throw new Error(`Unsupported image format: ${this.ext}`);
     }
 
@@ -499,9 +501,13 @@ export class AioImageProcessor extends AioFileOperation {
 
 
     if (format === 'jpg') { format = 'jpeg'; }
-    // Set Optimization Options
 
-    converter = converter.toFormat(format as keyof FormatEnum, options as ImageOptions);
+    // AVIF bit depth lives in `avifBitdepth` because `TiffOptions` owns `bitdepth`.
+    const formatOptions: any = format === 'avif' && options.avifBitdepth !== undefined
+      ? { ...options, bitdepth: options.avifBitdepth }
+      : options;
+
+    converter = converter.toFormat(format as keyof FormatEnum, formatOptions);
 
     const metaSize = await converter.metadata();
     //console.log('metaSize: ', metaSize);

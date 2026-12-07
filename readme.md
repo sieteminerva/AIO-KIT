@@ -150,26 +150,106 @@ Builds Vite targets for Google Apps Script, website development, or documentatio
 
 ### 7. File conversion
 
+Converts documents between structured formats. It scans the current directory, lets you multi-select files, converts them, and writes the result beside the source with the new extension.
+
 ```bash
-aio file --name myFile.txt --path ./output
-aio file --name html.json --path . --options true
-aio file
+aio file                              # interactive: pick a task, then select files
+aio file --name data.json -p . --options true
+aio F
 ```
+
+Options:
+
+| Flag                   | Description                                           |
+| ---------------------- | ----------------------------------------------------- |
+| `-n, --name <file>`    | Seed a file name.                                     |
+| `-p, --path <dir>`     | Source/target directory.                              |
+| `-o, --options <true>` | Extra options forwarded to the HTML parser/converter. |
+
+Implemented conversion tasks (also reachable from `aio utility`):
+
+| Task             | From → To         |
+| ---------------- | ----------------- |
+| html to json     | `.html` → `.json` |
+| html to markdown | `.html` → `.md`   |
+| markdown to html | `.md` → `.html`   |
+| json to csv      | `.json` → `.csv`  |
+| csv to json      | `.csv` → `.json`  |
+| json to yaml     | `.json` → `.yaml` |
+| yaml to json     | `.yaml` → `.json` |
+| csv to yaml      | `.csv` → `.yaml`  |
+| yaml to csv      | `.yaml` → `.csv`  |
+
+Example: convert selected YAML files to CSV —
+
+```bash
+aio file        # choose "yaml to csv", then select files
+```
+
+Output keeps the base name and swaps the extension (`posts.yaml` → `posts.csv`).
 
 ### 8. Image processing
 
+Converts images between formats and applies resize, watermark, and encoder options.
+
 ```bash
-aio image --name myImage.png --path ./output
-aio image --name picture.jpg --path .
+aio image                             # interactive
+aio image --name picture.png --path ./output
+aio img -n logo.webp -p ./assets
 aio image
+```
+
+Options:
+
+| Flag                | Description              |
+| ------------------- | ------------------------ |
+| `-n, --name <file>` | Image file or subfolder. |
+| `-p, --path <dir>`  | Source/target directory. |
+
+Flow: select image(s) → choose output format → configure options → confirm output name. Output uses the `converted` suffix.
+
+- **Input formats:** `jpg`, `jpeg`, `png`, `webp`, `gif`, `tiff`, `avif`, `svg`.
+- **Output formats (Sharp):** `jpg`/`jpeg`, `png`, `webp`, `gif`, `tiff`, `avif`.
+
+Advanced options:
+
+| Option           | Details                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Resize           | enable resize, `maxWidth` (default `1000`), optional 1:1 crop (`squared`).                                                      |
+| Watermark        | enable + position: center, north, northeast, east, southeast, south, southwest, west, northwest.                                |
+| Quality          | `1–100` (default `80`).                                                                                                         |
+| JPEG             | progressive, chroma subsampling, trellis quantisation, overshoot deringing, optimize scans/coding, quantization table, mozjpeg. |
+| AVIF             | quality (1–100), effort (0–9), chroma subsampling (`4:2:0`/`4:4:4`), lossless, bit depth (8/10/12).                               |
+| PNG / WebP / GIF | format-specific encoder options (compression/effort/lossless, etc.).                                                            |
+
+```bash
+aio image       # select files, choose webp, set resize + quality
 ```
 
 ### 9. Image optimizer
 
+Produces production-ready assets: smaller files, optional resize/watermark, and SVGO-based SVG optimization.
+
 ```bash
-aio optimizer -p ./images -n myImage.png
-aio optimizer -p . -n picture.jpg
 aio optimizer
+aio optimizer -p ./images -n myImage.png
+aio Opt -p . -n picture.jpg
+```
+
+Options:
+
+| Flag                | Description             |
+| ------------------- | ----------------------- |
+| `-p, --path <dir>`  | Source directory.       |
+| `-n, --name <file>` | File or subfolder name. |
+
+Output format choice: **webp**, **avif**, **png**, or **svg**.
+
+- **Raster (webp/png):** resize + watermark prompts, quality (default `70`), and automatic tuning — JPEG gets `mozjpeg` + `progressive`; PNG gets `compressionLevel 8` + `progressive`. Output uses the `optimized` suffix.
+- **SVG:** optimized with SVGO. Pick a preset (`default`, `svgo-preset-lite`, `svgo-preset-default`, `css-icon`) and plugins (`cleanupIDs`, `removeComments`, `convertShapeToPath`, `mergePaths`, `cssStyle`, `removeRasterImages`).
+
+```bash
+aio optimizer   # choose svg → select .svg files → configure SVGO presets
 ```
 
 ### 10. Publish / compile declarations
@@ -203,12 +283,45 @@ const summary = await ai.chat([{ role: "user", content: "Summarize: ..." }]);
 
 ## Translation (free, no billing)
 
-`translate` sends chunks to a Google Apps Script web app that wraps `LanguageApp.translate`:
+`translate` calls a Google Apps Script web app that wraps `LanguageApp.translate` — no Cloud Translation billing required.
 
-- `TRANSLATE_APP_URL` — the `/exec` deployment URL.
-- `TRANSLATE_APP_KEY` — shared secret sent as the `key` parameter.
+### 1. Copy the translate app template
 
-Large documents are chunked automatically, and transient failures are retried with exponential backoff + jitter.
+> 👉 [**Click here to copy the template**](https://script.google.com/d/1E_VymhHNzXZjJK5-Rz6k7NmUztodkkkWS7k-TPxuTRZh_GI4e2Bugu2u/edit?usp=sharing/copy)
+
+This copies the Apps Script project into your Google Drive.
+
+### 2. Deploy it as a web app
+
+1. Open the copied project in the Apps Script editor.
+2. **Project Settings → Script Properties → Add property**: `API_KEY` = your shared secret (e.g. `AIO-KIT-123`).
+3. **Deploy → New deployment → Web app**.
+4. Set **Execute as: Me** and **Who has access: Anyone**.
+5. Click **Deploy** and authorize when prompted.
+6. Copy the **Web app URL** (ends with `/exec`).
+7. Add it to `.env`:
+
+```env
+TRANSLATE_APP_URL="https://script.google.com/macros/s/xxxx/exec"
+TRANSLATE_APP_KEY="AIO-KIT-123"
+```
+
+> After editing the script, use **Deploy → Manage deployments → Edit → Version: New version → Deploy** so the URL stays the same.
+
+### 3. Verify
+
+```bash
+curl -sL "$TRANSLATE_APP_URL?text=Hello%20world&target=id&key=AIO-KIT-123"
+# {"translatedText":"Halo dunia","cached":false}
+```
+
+Then run:
+
+```bash
+aio textminator -e translate
+```
+
+Large documents are chunked automatically, and transient failures (throttling, 5xx, timeouts) are retried with exponential backoff + jitter.
 
 ## Configuration
 
