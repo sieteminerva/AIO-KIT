@@ -30,20 +30,19 @@ import { processFile } from "./components/ProcessFile.prompt.js";
  */
 export async function TextProcessorPrompt(engine?: AioTextProcessorMethods) {
 
-  /** Log if env loaded **/
-  if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) console.log(bgRedBright(' Warning '), 'Google env not loaded.');
+  /** Log if provider env keys are loaded **/
+  const aiKeys = ['GOOGLE_AI_STUDIO_API_KEY', 'GROQ_API_KEY', 'OPEN_ROUTER_API_KEY'];
+  if (!aiKeys.some((key) => process.env[key])) {
+    console.log(bgRedBright(' Warning '), 'No AI provider key loaded (summarized will be skipped).');
+  }
+  if (!process.env.TRANSLATE_APP_URL) {
+    console.log(bgRedBright(' Warning '), 'TRANSLATE_APP_URL not loaded (translate will be skipped).');
+  }
   try {
 
     const DIR = join(process.cwd()); /** dont forget to remove `test` **/
     const processor = new AioTextProcessor();
 
-    // TODO add input to paste `access_token` here using new CloudRunAuth().printAccessToken
-    // const Auth = new CloudRunAuthClass();
-    // await Auth.displayAuthUrl();
-    // const accessToken = await input({ message: `${yellowBright('>>')}   Paste your access token here   ${yellowBright('<<')}\n\n` }, { clearPromptOnDone: true });
-    // if (accessToken) {
-    //   await Auth.getAccessTokenFromCloudRun(accessToken);
-    // }
     // Run Engine Selector
     const engineName: AioTextProcessorMethods | string | undefined = engine ? engine : await CreateSelectEnginePrompt();
     console.log('Selected Text Processor :', greenBright(`${engineName}`));

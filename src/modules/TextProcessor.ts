@@ -12,3 +12,4 @@ export * from "../prompts/Text/components/SelectFiles.prompt";
 export * from "../prompts/Text/components/SetOptions.prompt";
 export * from "../prompts/Text/components/WriteFile.prompt";
 export * from "../class/TextProcessor.class";
+export * from "../class/AiServiceProviders";

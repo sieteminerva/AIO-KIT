@@ -3,15 +3,7 @@ import mammoth from "mammoth";
 import pdf from "pdf-parse";
 import { readFile } from "fs/promises";
 import { extname } from "path";
-import { CloudRunAuthClass } from "./CloudRunAuth.class.js";
-import {
-  HarmCategory,
-  HarmBlockThreshold,
-  Content,
-  GenerateContentResult,
-} from "@google-cloud/vertexai"; // Import Vertex AI classes
-import { TranslationServiceClient } from "@google-cloud/translate";
-import { google } from "@google-cloud/translate/build/protos/protos.js";
+import { AiServiceProviders, ChatMessage } from "./AiServiceProviders.js";
 import fetch from "node-fetch";
 
 export interface InsertOptions {
@@ -74,17 +66,11 @@ function escapeRegExp(string: string) {
 }
 
 export type AioTextProcessorMethods = 'summarized' | 'translate' | 'split' | 'findMatch' | 'purify' | 'analyze' | 'replace' | 'merge';
-/**
- * //TODO Remove all GOOGLE initialization methods,
- * since only translate and summarized are needed
- * just pass the authenticated object TranslateClient() and GenerativeModel
- * as parameter. Move VertexAI 
- */
 
 /**
  * @class AioTextProcessor
  * The `AioTextProcessor` class provides a suite of methods for processing text files, including reading, summarizing, translating, splitting, merging, comparing, purifying, analyzing, finding matches, and replacing text.
- * It leverages Google Cloud's Vertex AI and Translate APIs for advanced text processing capabilities.
+ * It summarizes via a multi-provider AI chain (Google, Groq, OpenRouter) and translates via a free Google Apps Script REST endpoint.
  *
  * @example
  * ```typescript
@@ -143,12 +129,9 @@ export type AioTextProcessorMethods = 'summarized' | 'translate' | 'split' | 'fi
  * @property {string} content - The processed text content.
  * @property {any} options - Additional options for text processing.
  *
- * @see {@link AioTextProcessor.constructor }  - Initializes the `AioTextProcessor` and sets up Google Cloud clients.
- * @see {@link AioTextProcessor.initAuth }  - Initializes the authentication for Google Cloud services.
- * @see {@link AioTextProcessor.initGoogleClients }  - Initializes the Vertex AI and Translate clients.
- * @see {@link AioTextProcessor.summarized }  - Summarizes the content of a text file using the Gemini AI model.
+ * @see {@link AioTextProcessor.constructor }  - Builds the AI provider chain.
+ * @see {@link AioTextProcessor.summarized }  - Summarizes the content of a text file via a multi-provider AI chain.
  * @see {@link AioTextProcessor.translate }  - Translates the content of a text file via the free Google Apps Script REST endpoint.
- * @see {@link AioTextProcessor.CloudTranslation }  - Translates the content of a text file using the paid Google Cloud Translation API.
  * @see {@link AioTextProcessor.read }  - Reads the content of a file, handling different file types (.docx, .pdf, .txt).
  * @see {@link AioTextProcessor.merge }  - Merges the content of multiple files into a single string.
  * @see {@link AioTextProcessor.split }  - Splits the content of a text file into chunks of a specified size.
@@ -165,14 +148,8 @@ export type AioTextProcessorMethods = 'summarized' | 'translate' | 'split' | 'fi
  *
  * @type {AioTextProcessorMethods} - Defines the available methods in `AioTextProcessor`.
  *
- * @private
- * @readonly
- * @property {string} DEFAULT_TEXT_MODEL - The default text model used for generative AI tasks.
- *
  * @throws {Error} Throws an error if there is an issue with file reading, API requests, or invalid input.
  *
- * @see {@link https://cloud.google.com/vertex-ai/docs/generative-ai/model-reference/gemini|Gemini AI Model}
- * @see {@link https://cloud.google.com/translate/docs/reference/rest/v3/projects.locations.translateText|Google Translate API}
  * @see {@link https://www.npmjs.com/package/mammoth|Mammoth}
  * @see {@link https://www.npmjs.com/package/pdf-parse|Pdf-parse}
  */
@@ -181,23 +158,17 @@ export type AioTextProcessorMethods = 'summarized' | 'translate' | 'split' | 'fi
 export class AioTextProcessor extends AioFileOperation {
   private _output: string = "";
   private _options: any;
-  private _auth: CloudRunAuthClass | undefined;
-  private _generativeModel: any | undefined;
-  private _translate: any;
-  private _isAuthReady = false;
+  private _ai: AiServiceProviders;
 
   /**
    * Constructor for the AioTextProcessor class.
    *
-   * Calls the parent class (AioFileOperation) constructor and initializes the
-   * Google Cloud clients (Vertex AI, Translate) by calling the initAuth and
-   * initGoogleClients methods.
+   * Calls the parent class (AioFileOperation) constructor and builds the AI
+   * provider chain (primary + fallbacks) from the available environment keys.
    */
   constructor() {
     super();
-    this.initAuth();
-    // Initialize clients and store the promise
-
+    this._ai = AiServiceProviders.fromEnv();
   }
 
   // TODO we'll use it later
@@ -209,124 +180,50 @@ export class AioTextProcessor extends AioFileOperation {
     return this._options;
   }
 
-  async initAuth() {
-    this._auth = new CloudRunAuthClass();
-
-    await this.initGoogleClients();
-
-  }
-
   /**
-   * @private
-   * The default text model used for generative AI tasks.
-   * Currently set to "gemini-1.5-pro".
-   * This model is used for tasks like summarization.
-   * @type {string} DEFAULT_TEXT_MODEL
+   * Summarizes the content of a text file using a multi-provider AI chain
+   * (Google Gemini primary, Groq and OpenRouter as fallbacks). Providers are
+   * tried in order until one succeeds; failures are logged as it falls through.
+   *
+   * @param {string} filePath - The path to the file to summarize.
+   * @param {object} [options] - Optional summarization settings.
+   * @param {number} [options.maxLength] - Max tokens for the summary. Defaults to 1024.
+   * @param {boolean} [options.showStatistic] - Reserved, not currently used.
+   * @returns {Promise<AioTextProcessor>} - Resolves to the instance with the summary in `content`.
+   *
+   * @example
+   * ```typescript
+   * const processor = new AioTextProcessor();
+   * await processor.summarized('path/to/your/file.txt', { maxLength: 200 });
+   * console.log(processor.content);
+   * ```
    */
-  private static readonly DEFAULT_TEXT_MODEL: string = "gemini-1.5-pro";
-
-
-  /**
-   * Initializes the Google Cloud clients (Vertex AI, Translate).
-   * This method is called internally during the constructor.
-   * It waits for the authentication to complete before attempting to initialize the clients.
-   * If the authentication fails, it throws an error.
-   * @private
-   */
-  private async initGoogleClients() {
-    //wait for auth
-    // await this.initAuth();
-    if (!this._auth) {
-      console.error('Failed to initialize Auth');
-      return;
-    }
-    try {
-      // Initialize the Vertex AI Generative Model only once
-      await this._auth.getGoogleApi();
-      const textModel = AioTextProcessor.DEFAULT_TEXT_MODEL;
-      if (this._auth.isVertexReady && this._auth.vertexAI) {
-        this._generativeModel = this._auth.vertexAI.getGenerativeModel({
-          model: textModel,
-          safetySettings: [
-            {
-              category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-              threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
-            },
-          ],
-          generationConfig: { maxOutputTokens: 256 },
-          systemInstruction: {
-            role: 'system',
-            parts: [{ "text": `You are a helpful customer service agent.` }]
-          },
-        });
-      }
-      // console.log('this._generativeModel =>', this._generativeModel);
-    } catch (error) {
-      console.error('Error initializing Google clients:', error);
-    }
-  }
-
-
-  /**
-* Summarizes the content of a text file using the Gemini AI model.
-*
-* @param {string} filePath - The path to the file to summarize.
-* @param {object} [options] - Optional parameters for summarization.
-* @param {number} [options.maxLength] - The maximum length of the summary (not currently used).
-* @param {boolean} [options.showStatistic] - Whether to show statistics (not currently used).
-* @returns {Promise<AioTextProcessor>} - A promise that resolves to the AioTextProcessor instance with the summarized content.
-* @throws {Error} Throws an error if the Vertex AI client is not initialized or if there is an issue with the API request.
-* @example
-* ```typescript
-*  const processor = new AioTextProcessor();
-*  await processor.summarized('path/to/your/file.txt', { maxLength: 100, showStatistic: true });
-*  console.log(processor.content); // Output the summarized text
-* ```
-*/
   async summarized(filePath: string, options?: { maxLength?: number, showStatistic?: boolean }): Promise<this | undefined> {
-    // Wait for the clients to be ready before proceeding
     try {
-      // read the file
       const content = await this.read(filePath);
-      if (!this._auth?.isVertexReady) {
-        console.warn("Vertex AI is not available. Summarization will be skipped.");
-        this.content = 'Vertex AI is not available. Summarization will be skipped.';
+
+      if (!this._ai.available) {
+        const message = "No AI provider configured. Set GOOGLE_AI_STUDIO_API_KEY, GROQ_API_KEY, or OPEN_ROUTER_API_KEY.";
+        console.warn(message);
+        this.content = message;
         return this;
       }
-      // Prepare the prompt
+
       const prompt = `Summarize the following text:\n\n${content}\n\nSummary:`;
-      // Prepare the request
-      const request = {
-        contents: [{ role: "user", parts: [{ text: prompt }] }] as Content[],
-      };
+      const messages: ChatMessage[] = [{ role: "user", content: prompt }];
+      const summary = await this._ai.chat(messages, {
+        system: "You are a concise summarizer. Reply with the summary only.",
+        maxTokens: options?.maxLength ?? 1024,
+        temperature: 0.2,
+      });
 
-      // Generate content
-      const result: GenerateContentResult = await this._generativeModel.generateContent(request);
-      const response = result.response;
-      // console.log('result =>', JSON.stringify(response));
-      // Check if the response is valid and contains candidates
-      if (response.candidates && response.candidates.length > 0 && response.candidates[0].content.parts[0].text) {
-        const generatedText = response.candidates[0].content.parts[0].text;
-        if (!generatedText) {
-          const errorMessage = "No text generated from the model.";
-          console.error(errorMessage);
-          throw new Error(errorMessage); // Throw a custom error
-        }
-        this.content = generatedText.trim();
-        // console.log('Your summarized text =>', this.content)
-        return this;
-      } else {
-        // Handle cases where the response is not as expected
-        console.error("Unexpected response format from Gemini API:", result);
-        this.content = ""; // Or some default value
-      }
-
+      this.content = summary.trim();
+      return this;
     } catch (error) {
-      console.error(`Error summarizing file ${filePath}:`, error || error); // Include error.message if available
-      this.content = `Error summarizing file ${filePath}:` + error;
+      console.error(`Error summarizing file ${filePath}:`, error);
+      this.content = `Error summarizing file ${filePath}: ` + (error as Error).message;
       return this;
     }
-
   }
 
   /**
@@ -386,63 +283,6 @@ export class AioTextProcessor extends AioFileOperation {
     } catch (error) {
       console.error(`Error translating file ${filePath}:`, error);
       this.content = `Error translating file ${filePath}: ` + (error as Error).message;
-      return this;
-    }
-  }
-
-  /**
-   * Translates the content of a text file to a specified target language using the paid Google Cloud Translation API.
-   *
-   * @param {string} filePath - The path to the file to translate.
-   * @param {string} [targetLanguage='id-ID'] - The target language code in 'xx-XX' format (e.g., 'en-US', 'es-ES'). Defaults to 'id-ID' (Indonesian).
-   * @returns {Promise<AioTextProcessor>} - A promise that resolves to the AioTextProcessor instance with the translated content.
-   * @throws {Error} Throws an error if the target language code is invalid, the Google Translate client is not initialized, or if there is an issue with the API request.
-   *
-   * @example
-   * ```typescript
-   * const processor = new AioTextProcessor();
-   * await processor.CloudTranslation('path/to/your/file.txt', 'en-US'); // Translate to English (US)
-   * console.log(processor.content); // Output the translated text
-   * ```
-   */
-  async CloudTranslation(filePath: string, targetLanguage: string = 'id-ID'): Promise<AioTextProcessor> {
-    // Wait for the clients to be ready before proceeding
-    try {
-      if (!/^[a-z]{2}-[A-Z]{2}$/.test(targetLanguage)) {
-        console.warn(`Invalid target language code: ${targetLanguage}. Please use the format 'xx-XX' (e.g., 'en-US').`);
-      }
-
-      const content = await this.read(filePath);
-
-      if (!this._auth?.isTranslateReady) {
-        console.warn("Google Translate is not available. Translation will be skipped.");
-        this.content = 'Google Translate is not available. Translation will be skipped.';
-        return this;
-      }
-
-      // Construct the request
-      const request: google.cloud.translation.v3.ITranslateTextRequest = {
-        parent: `projects/${this._auth?.project_id}/locations/global`,
-        contents: [content],
-        mimeType: 'text/plain',
-        targetLanguageCode: targetLanguage,
-      };
-
-      if (this._auth && this._auth.translationClient instanceof TranslationServiceClient) {
-        // Make the API call using @google-cloud/translate
-        const [response] = await this._auth.translationClient.translateText(request);
-
-        if (response.translations && response.translations.length > 0 && typeof response.translations[0].translatedText === 'string') {
-          this.content = response.translations[0].translatedText;
-        } else {
-          throw new Error(`No translations found in the response for file ${filePath} and target language ${targetLanguage}.`);
-        }
-      }
-      return this;
-
-    } catch (error) {
-      console.error(`Error translating file ${filePath}:`, error || error); // Include error.message if available
-      this.content = `Error translating file ${filePath}:` + error;
       return this;
     }
   }

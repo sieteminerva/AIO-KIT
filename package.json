@@ -8,6 +8,10 @@
   "bin": {
     "aio": "dest/index.js"
   },
+  "files": [
+    "dest",
+    "readme.md"
+  ],
   "engines": {
     "node": ">=16.0.0"
   },
@@ -15,9 +19,11 @@
   "test": "dest/test/**/*.js",
   "scripts": {
     "dev": "tsx src/index.ts",
-    "build": "tsc && node ./compileAssets.mjs && npm link",
+    "build:dist": "tsc && node ./compileAssets.mjs",
+    "build": "npm run build:dist && npm link",
     "start": "node dest/index.js",
-    "docs": "npx typedoc"
+    "docs": "npx typedoc",
+    "prepare": "npm run build:dist"
   },
   "keywords": [
     "kit"
@@ -26,15 +32,9 @@
   "license": "ISC",
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
-    "@google-cloud/translate": "^9.0.1",
-    "@google-cloud/vertexai": "^1.9.3",
-    "@google/generative-ai": "^0.24.0",
     "@inquirer/prompts": "^7.4.0",
-    "approve": "^0.0.12",
     "commander": "^13.1.0",
     "dotenv": "^16.4.7",
-    "google-auth-library": "^9.15.1",
-    "googleapis": "^173.0.0",
     "json-2-csv": "^5.5.9",
     "mammoth": "^1.9.0",
     "node-fetch": "^3.3.2",

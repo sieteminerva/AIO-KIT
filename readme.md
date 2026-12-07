@@ -1,199 +1,262 @@
-# *Your All-in-One CLI for AIO Masterpieces*
+# AIO-KIT
 
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) <!-- Add your license badge here -->
-[![Version](https://img.shields.io/badge/version-v0.1.0-brightgreen)](CHANGELOG.md) <!-- Add your version badge here -->
+> **AIO = Automating Input Output.** One CLI for scaffolding, converting, generating, and processing.
 
-**AIO Kit** is an interactive command-line interface (CLI) designed to streamline and simplify the creation of "AIO masterpieces."  Whether you're starting a new project, generating data, manipulating files, processing text, or publishing your work, AIO Kit provides a unified and efficient workflow.
+[![Node](https://img.shields.io/badge/node-%3E%3D16-brightgreen)](package.json)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)](package.json)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**AIO-KIT** is an interactive command-line toolkit (`aio`) that bundles project scaffolding, mock data generation, file/image conversion, SVG and OCR utilities, a multi-provider AI text processor, and a build/publish pipeline into a single workflow.
 
 ## Features
 
-*   **Project Generation:** Quickly scaffold new projects with pre-configured structures.
-*   **Data Generation:** Create JSON data sets with ease, perfect for testing and development.
-*   **File Conversion:** Convert between various file formats, simplifying data management.
-*   **Text Processing:** Powerful text manipulation and analysis tools for cleaning, transforming, and extracting insights from text.
-*   **Image Processing:** Powerful image manipulation for converting, resizing, and watermarking between different formats.
-*   **Publishing:** Streamline the process of publishing your AIO creations.
+- **Project scaffolding** — design, website, WARNA workspace, and hybrid mobile structures.
+- **Mock data generator** — JSON datasets from ready-made or custom schemas.
+- **File conversion** — html ↔ json ↔ markdown ↔ csv ↔ yaml, plus more.
+- **Image tools** — format conversion, production optimization, and SVG processing.
+- **OCR** — extract text from images (Tesseract.js).
+- **Text processor** — summarize, translate, purify, replace, split, merge, compare, analyze, and find matches.
+- **Multi-provider AI** — Google Gemini as primary with Groq and OpenRouter fallbacks (free tier).
+- **Free translation** — through a Google Apps Script REST endpoint, no billing required.
+- **Build & publish** — Vite build targets and declaration index generation.
 
-## Getting Started
+## Requirements
 
-### Installation
+- **Node.js >= 16** (18+ recommended; `npx` from GitHub works best on 18+).
+- Optional API keys for AI/translation features (see [Configuration](#configuration)).
 
-1.  **Prerequisites:** Ensure you have Node.js and npm (or yarn) installed on your system.
-2.  **Install AIO Kit globally:**
+> **OCR note:** OCR needs `src/lib/data/*.traineddata`, which is git-ignored. A `npx`/git install does not include it, so OCR requires the data files to be present locally.
 
-```bash
-    npm install -g aio-kit
-```
+## Installation
 
-### Usage
+### Run instantly with npx (no npm publish needed)
 
-Once installed, you can access AIO Kit's functionalities through the `aio` command in your terminal.
-
-## AIO Kit Commands
-
-AIO Kit offers a set of intuitive commands, each with a short alias for quick access.
-
-### Help
-This command serves as the entry point to display the list of all available CLI commands. It allows users to know available commands of the application.
+`npx` can install straight from the GitHub repository, so you do **not** need to publish to npm:
 
 ```bash
-    aio  # To start the prompt help:
+# Run a command directly
+npx github:sieteminerva/AIO-KIT start
+
+# Pin a branch or tag
+npx github:sieteminerva/AIO-KIT#main textminator -e summarized
+
+# Or install globally from GitHub
+npm install -g github:sieteminerva/AIO-KIT
+aio start
 ```
 
+> On first run, npm executes the `prepare` script (`tsc` + asset copy) to build `dest/`, so the initial launch is slower. Node >= 18 is recommended for `npx`.
 
-### 1. Start Dialog
-
-   **Command:** `aio start` or `aio S`
-   **Description:** Defines the 'start' command for the CLI. This command serves as the entry point to display the main list of available CLI commands.
-   It allows users to navigate through different features of the application.
-   **Example:**
+### From a local clone
 
 ```bash
-
-    aio start  # Starts the interactive dialog
-    aio S    # Alias for aio start
-
+git clone https://github.com/sieteminerva/AIO-KIT.git
+cd AIO-KIT
+npm install
+npm run build   # tsc + copy assets + npm link -> `aio` available
 ```
 
-### 2. Project Generation
-
-   **Command:** `aio new` or `aio N`
-   **Description:**  Initiates the creation of a new project. The CLI will guide you through the process, prompting you for project details like name, type, and desired features.
-   **Example:**
+### From npm (once published)
 
 ```bash
-    aio new  # Starts the interactive project creation process
-    aio N    # Alias for aio new
-    # To create a new project named 'my-new-project':
-    aio new -n my-new-project
+npm install -g aio-kit
 ```
 
-### 3. Data Generation
-
-   **Command:** `aio generate` or `aio G`
-   **Description:** Generates JSON data based on your specifications. You can define the structure and content of the JSON data interactively.
-   **Example:**
+## Usage
 
 ```bash
-    aio generate # Starts the interactive JSON data generation process
-    aio G        # Alias for aio generate
+aio            # interactive help / command list
+aio start      # main interactive menu
+aio --help
 ```
 
-### 4. Utility Dialog
+## Commands
 
-   **Command:** `aio utility` or `aio U`
-   **Description:** The interactive dialog that allow the users to navigate between AIO-KIT utility functionality. The CLI will guide you through selecting the features, input and output formats.
-   **Example:**
+| Command           | Aliases          | Description                                             |
+| ----------------- | ---------------- | ------------------------------------------------------- |
+| `aio start`       | `S`, `s`         | Main interactive menu.                                  |
+| `aio new`         | `n`, `N`         | Scaffold a new project (`-n <name>`).                   |
+| `aio generator`   | `g`, `G`         | Generate mockup JSON data (`-p <path>`, `-s <schema>`). |
+| `aio utility`     | `u`, `U`, `util` | File utility tasks (`-p`, `-n`, `-o`).                  |
+| `aio textminator` | `t`, `T`, `text` | Text processing (`-e <engine>`).                        |
+| `aio build`       | `b`, `B`         | Project build (`-e vite`).                              |
+| `aio file`        | `f`, `F`         | Convert files (`-n`, `-p`, `-o`).                       |
+| `aio image`       | `I`, `img`       | Convert/process images (`-n`, `-p`).                    |
+| `aio optimizer`   | `o`, `Opt`       | Optimize images for production (`-p`, `-n`).            |
+| `aio publish`     | `P`, `compile`   | Generate `index.js` / `index.d.ts` (`-p`, `-n`).        |
+
+### 1. Start
 
 ```bash
-    aio utility # Starts the interactive file conversion process
-    aio U       # Alias for aio utility
+aio start          # opens the main menu
+aio S              # alias
 ```
 
-### 5. Text Processing
-
-   **Command:** `aio textminator`, `aio text`, or `aio T`
-   **Description:** Offers a suite of text processing capabilities, including cleaning, transformation, and analysis.
-   **Options:** The text processing method to use.
-    *Available choices*: `summarized`, `translate`, `split`, `findMatch`, `purify`, `analyze`, `replace`, `merge`.
-   **Example:**
+### 2. Project scaffolding
 
 ```bash
-    aio textminator # Starts the interactive text processing
-    aio text        # Alias for aio textminator
-    aio T           # Alias for aio textminator
-
-    # To summarize a text:
-    aio textminator -e summarized
-    # To translate a text:
-    aio textminator -e translate
-    # To split a text:
-    aio textminator -e split
-```
-### 6. File Conversion
-
-   **Command:** `aio file` or `aio F`
-   **Description:** Converts files between different formats. The CLI will guide you through selecting the input and output formats.
-   **Example:**
-```bash
-     # To convert a file named 'myFile.txt' and 
-     # save it to the './output' directory:
-     aio file --name myFile.txt --path ./output
-     # To convert a file named 'data.json' and 
-     # save it to the current directory:
-     aio file --name data.json --path .
-     # To start the file converter prompt without 
-     # specifying a file name or path:
-     aio file
+aio new
+aio new -n my-app
 ```
 
-### 7. Publishing / Compile Declarations
-
-   **Command:** `aio publish` or `aio P`
-   **Description:**  Streamlines the process of publishing your AIO project. This might include tasks like building, bundling, and deploying.
-   **Example:**
+### 3. Mock data generator
 
 ```bash
-    aio publish  # Starts the publishing process
-    aio P        # Alias for aio publish
-    # To generate index files in the './src' directory:
-    aio publish -p ./src
-    # To generate index files with the name 'main' 
-    # in the './lib' directory:
-    aio publish -p ./lib -n main
+aio generator -p ./data -s user
+aio generator -p ./data
 ```
 
-### 8. Image Conversion
-
-   **Command:** `aio publish` or `aio P`
-   **Description:**  This command is used to process image files, such as converting them to different formats. 
-   **Options:** It allows users to specify the file name and the destination path.
-  + `-n, --name [filename]`: Specifies the name of the file to be processed.
-  + `-p, --path [path]`: Specifies the source path location where the file is located.
-   **Example:**
+### 4. Utility tasks
 
 ```bash
-    # To process an image file named 'myImage.png' 
-    # and save it to the './output' directory:
-    aio image --name myImage.png --path ./output
-    # To process an image file named 'picture.jpg' 
-    # and save it to the current directory:
-    aio image --name picture.jpg --path .
-    # To start the image processor prompt without 
-    # specifying a file name or path:
-    aio image
+aio utility -p ./my/path -n myFile.txt
+aio U
 ```
 
-### 9. Image Optimizer
-
-   **Command:** `aio publish` or `aio P`
-   **Description:**  This command is used to optimize image files for production, reducing their file size while maintaining quality.
-   **Options:** It allows users to specify the source path and the file name of the image to be optimized.
-  + `-n, --name [filename]`: Specifies the name of the file to be processed.
-  + `-p, --path [path]`: Specifies the source path location where the file is located.
-   **Example:**
+### 5. Text processing
 
 ```bash
-    # To optimize an image file named 'myImage.png' 
-    # located in the './images' directory:
-    aio optimizer -p ./images -n myImage.png
-    # To optimize an image file named 'picture.jpg' 
-    # located in the current directory:
-    aio optimizer -p . -n picture.jpg
-    # To start the image optimizer prompt without 
-    # specifying a file name or path:
-    aio optimizer
+aio textminator
+aio text -e summarized
+aio T -e translate
+aio textminator -e split
 ```
+
+#### Text engines
+
+| Engine       | Description                                             |
+| ------------ | ------------------------------------------------------- |
+| `summarized` | Summarize a document using the multi-provider AI chain. |
+| `translate`  | Translate a document via the free Apps Script endpoint. |
+| `purify`     | Collapse extra whitespace.                              |
+| `replace`    | Replace tagged placeholders.                            |
+| `split`      | Split into fixed-size chunks.                           |
+| `merge`      | Concatenate multiple files.                             |
+| `compare`    | Line-by-line diff of two files (interactive).           |
+| `analyze`    | Character/word/line/unique-word statistics.             |
+| `findMatch`  | Find matching lines by string or regex.                 |
+| `ocr`        | Extract text from images (interactive).                 |
+
+> `-e` accepts `summarized`, `translate`, `split`, `findMatch`, `purify`, `analyze`, `replace`, and `merge`. The interactive menu additionally offers `compare` and `ocr`.
+
+### 6. Build
+
+```bash
+aio build
+aio build -e vite
+```
+
+Builds Vite targets for Google Apps Script, website development, or documentation.
+
+### 7. File conversion
+
+```bash
+aio file --name myFile.txt --path ./output
+aio file --name html.json --path . --options true
+aio file
+```
+
+### 8. Image processing
+
+```bash
+aio image --name myImage.png --path ./output
+aio image --name picture.jpg --path .
+aio image
+```
+
+### 9. Image optimizer
+
+```bash
+aio optimizer -p ./images -n myImage.png
+aio optimizer -p . -n picture.jpg
+aio optimizer
+```
+
+### 10. Publish / compile declarations
+
+```bash
+aio publish -p ./src
+aio publish -p ./lib -n main
+```
+
+## AI providers (summarize)
+
+`summarized` uses `AiServiceProviders`, an ordered chain with automatic fallback. Providers without a key are skipped.
+
+| Priority     | Provider      | Env key                    | Default model                    |
+| ------------ | ------------- | -------------------------- | -------------------------------- |
+| 1 (primary)  | Google Gemini | `GOOGLE_AI_STUDIO_API_KEY` | `gemini-flash-lite-latest`       |
+| 2 (fallback) | Groq          | `GROQ_API_KEY`             | `qwen/qwen3.8-27b`               |
+| 3 (fallback) | OpenRouter    | `OPEN_ROUTER_API_KEY`      | `google/gemma-4-26b-a4b-it:free` |
+
+Optional overrides:
+
+- `AI_PROVIDER_ORDER` — reorder or restrict the chain, e.g. `groq,google`.
+- `AI_MODEL_<NAME>` — override a model, e.g. `AI_MODEL_GOOGLE`.
+
+```typescript
+import { AiServiceProviders } from "./class/AiServiceProviders.js";
+
+const ai = AiServiceProviders.fromEnv();
+const summary = await ai.chat([{ role: "user", content: "Summarize: ..." }]);
+```
+
+## Translation (free, no billing)
+
+`translate` sends chunks to a Google Apps Script web app that wraps `LanguageApp.translate`:
+
+- `TRANSLATE_APP_URL` — the `/exec` deployment URL.
+- `TRANSLATE_APP_KEY` — shared secret sent as the `key` parameter.
+
+Large documents are chunked automatically, and transient failures are retried with exponential backoff + jitter.
+
+## Configuration
+
+Create a `.env` in the project root (loaded from the current directory, then the package root):
+
+> When running via `npx` from GitHub, the package lives in a cache with no `.env` — export these variables in your shell, or place a `.env` in the directory you run the command from.
+
+```env
+# AI providers (free tier)
+GOOGLE_AI_STUDIO_API_KEY="your-gemini-key"
+GROQ_API_KEY="your-groq-key"
+OPEN_ROUTER_API_KEY="your-openrouter-key"
+
+# Optional
+# AI_PROVIDER_ORDER="google,groq,openrouter"
+
+# Free translation endpoint (Google Apps Script)
+TRANSLATE_APP_URL="https://script.google.com/macros/s/.../exec"
+TRANSLATE_APP_KEY="your-shared-secret"
+```
+
+## Project structure
+
+```
+src/
+  class/      # core classes (TextProcessor, AiServiceProviders, FileOperation, ...)
+  modules/    # public barrels used by typedoc
+  prompts/    # interactive CLI prompts
+  lib/        # templates, data, scripts
+dest/         # build output (generated, git-ignored)
+```
+
+## Development
+
+| Script               | Description                              |
+| -------------------- | ---------------------------------------- |
+| `npm run dev`        | Run the CLI from source with `tsx`.      |
+| `npm run build:dist` | `tsc` + copy assets (no global link).    |
+| `npm run build`      | `build:dist` + `npm link`.               |
+| `npm start`          | Run the built CLI (`dest/index.js`).     |
+| `npm run docs`       | Generate API documentation with typedoc. |
 
 ## Contributing
 
-We welcome contributions to AIO Kit! If you'd like to contribute, please follow these steps:
-
-1.  Fork the repository.
-2.  Create a new branch for your feature or bug fix.
-3.  Make your changes and commit them.
-4.  Push your branch to your fork.
-5.  Submit a pull request.
+1. Fork the repository.
+2. Create a branch for your feature or fix.
+3. Commit your changes.
+4. Push and open a pull request.
 
 ## License
 
@@ -201,15 +264,15 @@ This project is licensed under the MIT License.
 
 ## Support
 
-If you encounter any issues or have questions, please open an issue on the GitHub repository.
+Open an issue on the GitHub repository for bugs or questions.
 
 ## Changelog
 
-See CHANGELOG.md for details on changes between versions.
+See `CHANGELOG.md` for version history.
 
 ## Roadmap
 
-* [ ] Add testing using jest.
-* [ ] Add more file conversion options.
-* [ ] Implement more advanced text processing features.
-* [ ] Add support for different project templates.
+- [ ] Add automated tests (jest / vitest).
+- [ ] Expand file conversion options.
+- [ ] Add more AI providers and model presets.
+- [ ] Add support for additional project templates.

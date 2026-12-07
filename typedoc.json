@@ -17,7 +17,7 @@
     "src/lib/scripts/InteractiveList.ts",
     "src/lib/scripts/CustomPrompt.ts"
   ],
-  "out": "typedoc",
+  "out": "docs",
   "plugin": ["typedoc-github-theme"],
   "alwaysCreateEntryPointModule": false,
   "cleanOutputDir": true,

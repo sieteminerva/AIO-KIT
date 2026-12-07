@@ -18,6 +18,11 @@ async function compileAssets(pathToCompile) {
   const srcRoot = join("src", pathToCompile);
   const destRoot = resolve("dest");
 
+  if (!existsSync(srcRoot)) {
+    console.warn(`[assets] skip ${pathToCompile} (not present)`);
+    return;
+  }
+
   // Use a queue to store directories to be processed
   const dirQueue = [srcRoot];
 
