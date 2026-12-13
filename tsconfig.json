@@ -19,7 +19,8 @@
     "node_modules",
     ".archieves",
     "docs",
-    "compileAssets.mjs"
+    "compileAssets.mjs",
+    "src/lib/templates"
     // "src/modules/*.ts"
   ]
 }
