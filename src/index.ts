@@ -26,7 +26,7 @@ dotenv.config({ path: join(PACKAGE_ROOT, '.env') });
  * every command that needs a template or an asset fails later, deep inside a prompt.
  * One check at the root command turns that into a single actionable line.
  */
-const REQUIRED_ASSETS: Array<{ path: string; hint: string }> = [
+const REQUIRED_ASSETS: Array<{ path: string; hint: string; }> = [
   {
     path: join(DEST_ROOT, 'lib', 'templates', 'WARNA', 'warna.manifest.json'),
     hint: 'WARNA template (aio new / aio warna)',
@@ -209,7 +209,7 @@ aio
   .addOption(new Option('-e, --engine <method>', 'text processor method to use.')
     .choices(['summarized', 'translate', 'split', 'findMatch', 'purify', 'analyze', 'replace', 'merge']))
   .description(`${greenBright('[Usage] >>')} Processing Text Data Input`)
-  .action(async (options: { engine: AioTextProcessorMethods }) => {
+  .action(async (options: { engine: AioTextProcessorMethods; }) => {
     const { TextProcessorPrompt } = await import('./prompts/Text/prompt.js');
     await TextProcessorPrompt(options.engine);
   });
@@ -360,6 +360,36 @@ aio
   .action(async (options) => {
     const { ImageOptimizerPrompt } = await import('./prompts/Image/ImageOptimizer.prompt.js');
     await ImageOptimizerPrompt(options.path, options.name);
+  });
+
+/**
+ * Defines the 'gas' command group for Google Apps Script sub-projects.
+ *
+ * `aio gas sub <name>` renders one standalone sub-project into `src-<name>` from the
+ * reusable template blocks. Sub-projects are pushed manually with `clasp push`; the root
+ * build pipeline remains single-project (`src-client` + `src-server` / `src-ts`).
+ *
+ * @example
+ * ```bash
+ *
+ *    aio gas sub addon --type consumer --library-id <id>
+ *
+ * ```
+ */
+const gasCommand = aio
+  .command('gas')
+  .description(`${greenBright('[Usage] >>')} Google Apps Script sub-project utilities.`);
+
+gasCommand
+  .command('sub <name>')
+  .option('-p, --path [path]', 'destination path location')
+  .option('-t, --type <type>', 'project type: server | consumer', 'server')
+  .option('-l, --library-id <id>', 'AIO-GAS-CMS library id (consumer)')
+  .option('-f, --force', 'overwrite an existing src-<name> folder')
+  .description('Generate a standalone Apps Script sub-project (src-<name>) for manual clasp push.')
+  .action(async (name, options) => {
+    const { GasSubPrompt } = await import('./prompts/New/GasSub.prompt.js');
+    await GasSubPrompt(name, options);
   });
 
 

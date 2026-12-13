@@ -1,0 +1,105 @@
+{
+  "name": "library",
+  "minify": false,
+  "comments": false,
+  "format": "es",
+  "htmlOutput": true,
+  "singleFileOutput": false,
+  "singleOutputName": "script.js",
+  "globalStyleFile": "style.css",
+  "namespace": "Client",
+  "endpoint": {
+    "head": "",
+    "prod": ""
+  },
+  "cdn": {
+    "AioUI": {
+      "version": "0.3.3",
+      "base": "https://cdn.jsdelivr.net/gh/sieteminerva/AIO-UI@v{version}/",
+      "styles": [
+        "aio-ui.min.css"
+      ],
+      "scripts": [
+        "aio-ui.min.js"
+      ],
+      "modules": [
+        "@aio-ui/accordion",
+        "@aio-ui/code-block",
+        "@aio-ui/form",
+        "@aio-ui/header",
+        "@aio-ui/id-address",
+        "@aio-ui/input",
+        "@aio-ui/message",
+        "@aio-ui/modal",
+        "@aio-ui/module-loader",
+        "@aio-ui/tab"
+      ],
+      "bridge": ".tools/aio-ui-cdn.js"
+    }
+  },
+  "paths": {
+    "tempDir": ".vite-temp",
+    "sourceRoot": "src-client",
+    "outputRoot": "src-server",
+    "manifestFile": ".build-manifest.json",
+    "includeFile": "include.js",
+    "typescriptRoot": "src-ts",
+    "typescriptTarget": "ES2020"
+  },
+  "tests": {
+    "enabled": true,
+    "claspRoots": [
+      "src-server"
+    ],
+    "patterns": [
+      "**/__test__/**",
+      "**/GasTapLibrary.js",
+      "**/Test.js"
+    ]
+  },
+  "docs": {
+    "outDir": "docs",
+    "tempDir": ".docs-temp",
+    "debugDir": ".docs-debug",
+    "jsDocEnabled": false,
+    "template": {
+      "generated": true,
+      "author": false,
+      "includeDate": true,
+      "blockComment": ""
+    },
+    "includePattern": ".+\\.js$",
+    "excludePattern": "(node_modules|\\.html$|\\.build-manifest|mockup-data|globals|Test\\.js$|\\.diff\\.js$|client-modules\\.js$)",
+    "entries": [
+      {
+        "src": "src-server",
+        "description": "Server-side entry points",
+        "moduleName": "Server",
+        "includes": [
+          "Code.js"
+        ]
+      }
+    ]
+  },
+  "libraries": {
+    "sourceMatch": [],
+    "dist": "library"
+  },
+  "clients": {
+    "standalone": false,
+    "outDir": "dist/client",
+    "sourceMatch": [
+      "main.js",
+      "style.css"
+    ],
+    "dist": "client"
+  },
+  "files": [
+    {
+      "src": "src-client/style.css"
+    },
+    {
+      "src": "src-client/main.js"
+    }
+  ]
+}

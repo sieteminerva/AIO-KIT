@@ -76,6 +76,7 @@ aio --help
 | ----------------- | ---------------- | ------------------------------------------------------- |
 | `aio start`       | `S`, `s`         | Main interactive menu.                                  |
 | `aio new`         | `n`, `N`         | Scaffold a new project (`-n <name>`).                   |
+| `aio gas sub`     | —                | Generate one GAS sub-project `src-<name>` (`-t`, `-l`). |
 | `aio generator`   | `g`, `G`         | Generate mockup JSON data (`-p <path>`, `-s <schema>`). |
 | `aio utility`     | `u`, `U`, `util` | File utility tasks (`-p`, `-n`, `-o`).                  |
 | `aio textminator` | `t`, `T`, `text` | Text processing (`-e <engine>`).                        |
@@ -98,6 +99,25 @@ aio S              # alias
 aio new
 aio new -n my-app
 ```
+
+#### Google Apps Script sub-project
+
+`aio new` scaffolds a **full** project (build pipeline + optional AIO-WARNA). To add a
+separate Apps Script sub-project inside an existing codebase — pushed manually with
+`clasp` and kept outside the root build pipeline — use `aio gas sub`:
+
+```bash
+aio gas sub addon --type consumer --library-id <id>   # AIO-GAS-CMS consumer shell
+aio gas sub tool  --type server                        # plain server stub
+aio gas sub core  -p ./my-codebase --force             # overwrite existing
+```
+
+- Output: `src-<name>/` with its own `appsscript.json`, `.clasp.json`, and `.claspignore`.
+- `--type server|consumer` (default `server`).
+- `--library-id` sets the CRM library id (consumer only; defaults to AIO-GAS-CMS).
+- `--force` overwrites an existing `src-<name>` folder.
+- The root build only handles `src-client` + `src-server` / `src-ts`.
+- Next step: `cd src-<name> && clasp push`.
 
 ### 3. Mock data generator
 
@@ -219,7 +239,7 @@ Advanced options:
 | Watermark        | enable + position: center, north, northeast, east, southeast, south, southwest, west, northwest.                                |
 | Quality          | `1–100` (default `80`).                                                                                                         |
 | JPEG             | progressive, chroma subsampling, trellis quantisation, overshoot deringing, optimize scans/coding, quantization table, mozjpeg. |
-| AVIF             | quality (1–100), effort (0–9), chroma subsampling (`4:2:0`/`4:4:4`), lossless, bit depth (8/10/12).                               |
+| AVIF             | quality (1–100), effort (0–9), chroma subsampling (`4:2:0`/`4:4:4`), lossless, bit depth (8/10/12).                             |
 | PNG / WebP / GIF | format-specific encoder options (compression/effort/lossless, etc.).                                                            |
 
 ```bash
@@ -352,17 +372,18 @@ src/
   prompts/    # interactive CLI prompts
   lib/        # templates, data, scripts
 dest/         # build output (generated, git-ignored)
+tsdoc/        # generated API docs (TypeDoc, read-only)
 ```
 
 ## Development
 
-| Script               | Description                              |
-| -------------------- | ---------------------------------------- |
-| `npm run dev`        | Run the CLI from source with `tsx`.      |
-| `npm run build:dist` | `tsc` + copy assets (no global link).    |
-| `npm run build`      | `build:dist` + `npm link`.               |
-| `npm start`          | Run the built CLI (`dest/index.js`).     |
-| `npm run docs`       | Generate API documentation with typedoc. |
+| Script               | Description                                |
+| -------------------- | ------------------------------------------ |
+| `npm run dev`        | Run the CLI from source with `tsx`.        |
+| `npm run build:dist` | `tsc` + copy assets (no global link).      |
+| `npm run build`      | `build:dist` + `npm link`.                 |
+| `npm start`          | Run the built CLI (`dest/index.js`).       |
+| `npm run tsdoc`      | Generate API docs (TypeDoc) into `tsdoc/`. |
 
 ## Contributing
 

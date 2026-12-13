@@ -1,0 +1,26 @@
+{
+  "source": {
+    "include": [
+      ".docs-temp"
+    ],
+    "includePattern": ".+\\.js$",
+    "excludePattern": "(node_modules|\\.html$|\\.build-manifest|mockup-data|globals|Test\\.js$|\\.diff\\.js$|client-modules\\.js$)"
+  },
+  "opts": {
+    "private": false,
+    "destination": "./docs/",
+    "recurse": true,
+    "readme": "./README.MD"
+  },
+  "plugins": [
+    ".tools/jsdoc-plugins/jsdoc-normalizer.plugin.js",
+    // ".tools/jsdoc-plugins/jsdoc-intersection.plugin.js",
+    "plugins/markdown"
+  ],
+  "templates": {
+    "default": {
+      "outputSourceFiles": false,
+      "includeDate": true
+    }
+  }
+}

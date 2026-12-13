@@ -1,0 +1,26 @@
+{
+  // Typecheck-only project for `src-ts`: the build plugin transpiles file-by-file,
+  // so this is the only place a real type check happens.
+  //
+  // - No `moduleDetection: "force"`: server files are Apps Script global scripts (no
+  //   import/export), and TS must keep treating them as globals so they can see each other.
+  // - `isolatedModules` mirrors the per-file transpile used by `TsService`.
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2020", "DOM"],
+    "types": ["google-apps-script"],
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "useDefineForClassFields": false,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

@@ -1,7 +1,7 @@
 .env
+./**/.env
 .vscode/**
 node_modules
-test/**
 docs-etc/**
 server/**
 TODO
@@ -9,3 +9,6 @@ docs.json
 src/lib/data/**
 dest
 .archieves
+.guidance/.backup/
+.temp/
+.docs/

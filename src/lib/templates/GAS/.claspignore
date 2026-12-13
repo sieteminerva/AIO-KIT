@@ -1,0 +1,9 @@
+# Allow-list for clasp rootDir (src-server). Do not let a formatter escape the asterisks.
+**/*
+!**/
+!appsscript.json
+!**/*.js
+!**/*.gs
+!**/*.html
+jsconfig.json
+.build-manifest.json

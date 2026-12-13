@@ -4,6 +4,7 @@ import { join } from "path";
 import { PROJECT_TYPES } from "../options.js";
 import { AioProjectScaffolder } from "../../class/ProjectScaffolder.class.js";
 import { AioWarna } from "../../class/CreateWarna.class.js";
+import { GasProjectPrompt } from "./GasProject.prompt.js";
 import { handlePromptError } from "../ErrorHandler.prompt.js";
 import { MainDialogPrompt } from "../main.prompt.js";
 
@@ -42,10 +43,13 @@ export async function CreateProjectPrompt(name: string) {
             AioWarna.init({ cwd: ROOT_DIR, name: projectName });
             break;
           case 'design':
-            scaffolder.DesignProject(DEST_DIR)
+            scaffolder.DesignProject(DEST_DIR);
             break;
           case 'website':
-            scaffolder.WebProject(DEST_DIR)
+            scaffolder.WebProject(DEST_DIR);
+            break;
+          case 'gas':
+            await GasProjectPrompt(projectName, DEST_DIR);
             break;
           case 'mobile':
             console.log('Not yet implemented!');
@@ -63,7 +67,7 @@ export async function CreateProjectPrompt(name: string) {
     }
 
   } catch (error) {
-    handlePromptError(error)
+    handlePromptError(error);
   } finally {
     // await CreateProjectPrompt(name);
     process.exit(0);

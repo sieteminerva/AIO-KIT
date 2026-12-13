@@ -18,10 +18,21 @@ export const VITE_PROJECT_TYPES = [
 export const PROJECT_TYPES = [
   { name: 'Design', value: 'design' },
   { name: 'Website', value: 'website' },
+  { name: 'Google Apps Script', value: 'gas' },
   { name: 'WARNA Workspace', value: 'warna' },
   { name: 'Hybrid Mobile Apps', value: 'mobile' },
   { name: `Back to ${yellowBright('[Start]')}`, value: 'back' },
   { name: `${yellowBright('[Quit]')}`, value: 'quit' }
+];
+
+export const GAS_LANGUAGES = [
+  { name: 'TypeScript', value: 'ts' },
+  { name: 'JavaScript', value: 'js' },
+];
+
+export const GAS_TOPOLOGIES = [
+  { name: 'Server + Client', value: true },
+  { name: 'Server only', value: false },
 ];
 
 export const TEXT_PROCESSOR_TASKS = [
@@ -137,4 +148,4 @@ export const WATERMARK_POSITIONS = [
   { name: 'Bottom Left Corner', value: 'southwest' },
   { name: 'Middle Left', value: 'west' },
   { name: 'Top Left Corner', value: 'northwest' },
-] 
+]; 

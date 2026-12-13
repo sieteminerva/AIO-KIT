@@ -16,13 +16,18 @@
     "node": ">=16.0.0"
   },
   "types": "dest/types/index.d.ts",
-  "test": "dest/test/**/*.js",
   "scripts": {
     "dev": "tsx src/index.ts",
     "build:dist": "tsc && node ./compileAssets.mjs",
     "build": "npm run build:dist && npm link",
     "start": "node dest/index.js",
-    "docs": "npx typedoc",
+    "tsdoc": "npx typedoc",
+    "test": "tsx --test __test__/*.test.ts",
+    "session:start": "node scripts/session.mjs start",
+    "session:cp": "node scripts/session.mjs cp --no-prompt",
+    "session:end": "node scripts/session.mjs end --no-prompt",
+    "session:lint": "node scripts/session.mjs lint",
+    "catalogue": "node scripts/catalogue.mjs",
     "prepare": "npm run build:dist"
   },
   "keywords": [
