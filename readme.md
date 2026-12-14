@@ -10,7 +10,7 @@
 
 ## Features
 
-- **Project scaffolding** — design, website, WARNA workspace, and hybrid mobile structures.
+- **Project scaffolding** — AIO-UI (Vite + TypeScript), design, website, WARNA workspace, Google Apps Script, and hybrid mobile structures.
 - **Mock data generator** — JSON datasets from ready-made or custom schemas.
 - **File conversion** — html ↔ json ↔ markdown ↔ csv ↔ yaml, plus more.
 - **Image tools** — format conversion, production optimization, and SVG processing.
@@ -75,7 +75,7 @@ aio --help
 | Command           | Aliases          | Description                                             |
 | ----------------- | ---------------- | ------------------------------------------------------- |
 | `aio start`       | `S`, `s`         | Main interactive menu.                                  |
-| `aio new`         | `n`, `N`         | Scaffold a new project (`-n <name>`).                   |
+| `aio new`         | `n`, `N`         | Scaffold a new project (`-n <name>`, `-t <type>`).      |
 | `aio gas sub`     | —                | Generate one GAS sub-project `src-<name>` (`-t`, `-l`). |
 | `aio generator`   | `g`, `G`         | Generate mockup JSON data (`-p <path>`, `-s <schema>`). |
 | `aio utility`     | `u`, `U`, `util` | File utility tasks (`-p`, `-n`, `-o`).                  |
@@ -96,8 +96,48 @@ aio S              # alias
 ### 2. Project scaffolding
 
 ```bash
-aio new
-aio new -n my-app
+aio new                     # pick a project type from the menu
+aio new -n my-app           # pre-fill the folder name
+aio new -n my-app -t gas    # skip the type menu (`-t <type>`)
+```
+
+Project types: **AIO-UI**, design, website, Google Apps Script, WARNA workspace, hybrid mobile.
+
+#### AIO-UI app (`--type=aio-ui`)
+
+Scaffolds a fully wired **Vite + TypeScript** `@aio-ui` app. The component/module catalogue
+is fetched live from the AIO-UI `releases` branch on GitHub (no local AIO-UI checkout
+needed), and the colour presets ship with AIO-KIT. Interactive prompts mirror the flags.
+
+```bash
+# interactive
+aio new -n my-app --type=aio-ui
+
+# non-interactive (all flags)
+aio new -n my-app --type=aio-ui --pages="home, about" \
+  --components=badge,table --modules=animations --preset=gum --yes
+
+# single-page app (no router, no menu)
+aio new -n app --type=aio-ui --single --components=form --preset=random --yes
+```
+
+| Flag                   | Default       | Meaning                                                                     |
+| ---------------------- | ------------- | --------------------------------------------------------------------------- |
+| `-t, --type <type>`    | — (menu)      | Skip the type menu; e.g. `aio-ui`.                                          |
+| `--single`             | off           | Single-page app (no `@aio-ui/router`, no menu).                             |
+| `--pages <a,b>`        | `home, about` | Multi-page route labels.                                                    |
+| `--components <list>`  | none          | Component names, `all`/`none`, or 1-based indexes.                          |
+| `--modules <list>`     | none          | Module names, `all`/`none` (e.g. `animations`, `event-emitter`, `http-service`). |
+| `--preset <n\|label>`  | random        | Colour preset index/label, or `random`.                                     |
+| `--variant <variant>`  | `aio`         | Project variant.                                                            |
+| `-y, --yes`            | off           | Accept defaults for anything not passed as a flag.                          |
+
+Generation aborts if the target folder already exists. Then:
+
+```bash
+cd my-app
+npm install
+npm run dev
 ```
 
 #### Google Apps Script sub-project
@@ -368,6 +408,7 @@ TRANSLATE_APP_KEY="your-shared-secret"
 ```
 src/
   class/      # core classes (TextProcessor, AiServiceProviders, FileOperation, ...)
+  class/aio-ui/  # AIO-UI scaffolder engine (catalogue, theme, templates)
   modules/    # public barrels used by typedoc
   prompts/    # interactive CLI prompts
   lib/        # templates, data, scripts
