@@ -16,6 +16,7 @@ export const VITE_PROJECT_TYPES = [
 ];
 
 export const PROJECT_TYPES = [
+  { name: 'AIO-UI', value: 'aio-ui' },
   { name: 'Design', value: 'design' },
   { name: 'Website', value: 'website' },
   { name: 'Google Apps Script', value: 'gas' },

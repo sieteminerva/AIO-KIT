@@ -110,10 +110,18 @@ aio
   .command('new')
   .aliases(['n', 'N'])
   .option('-n, --name [name]', 'project name')
+  .option('-t, --type <type>', 'project type (e.g. aio-ui, gas, website)')
+  .option('--single', 'AIO-UI: single-page app (no router, no menu)')
+  .option('--pages <list>', 'AIO-UI: comma-separated page labels (multi-page)')
+  .option('--components <list>', 'AIO-UI: component names, or all/none (also 1-based indexes)')
+  .option('--modules <list>', 'AIO-UI: module names, or all/none')
+  .option('--preset <preset>', 'AIO-UI: colour preset index/label, or random')
+  .option('--variant <variant>', 'AIO-UI: project variant (default aio)')
+  .option('-y, --yes', 'accept defaults for anything not passed as a flag')
   .description(`${greenBright('[Usage] >>')} Scaffolding Project Structures.`)
   .action(async (options) => {
     const { CreateProjectPrompt } = await import('./prompts/New/CreateProject.prompt.js');
-    await CreateProjectPrompt(options.name);
+    await CreateProjectPrompt(options.name, options);
   });
 
 
